@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1220" />
+    <meta name="description" content="Asmit Singh's credit risk portfolio dashboard." />
+    <title>Credit Risk Studio | Asmit Singh</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <a class="brand" href="#overview" aria-label="Credit Risk Studio home">
+          <span class="brand-mark">CR</span>
+          <span class="brand-copy"><strong>Credit Risk</strong><small>STUDIO</small></span>
+        </a>
+        <div class="nav-label">WORKSPACE</div>
+        <nav class="nav-links" aria-label="Main navigation">
+          <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span> Overview</a>
+          <a class="nav-link" href="#ratings"><span class="nav-icon">▥</span> Risk grades</a>
+          <a class="nav-link" href="#model"><span class="nav-icon">⌁</span> Model details</a>
+        </nav>
+        <div class="sidebar-spacer"></div>
+        <div class="sidebar-note">
+          <span class="live-dot"></span><span>Behavioral scorecard<br /><b>Portfolio snapshot</b></span>
+        </div>
+        <div class="profile">
+          <div class="avatar">AS</div>
+          <div class="profile-copy"><strong>Asmit Singh</strong><small>Credit Risk Analyst</small></div>
+          <span class="profile-menu">···</span>
+        </div>
+      </aside>
+
+      <main class="main-content" id="overview">
+        <header class="topbar">
+          <button class="mobile-menu" id="menuButton" aria-label="Open navigation">☰</button>
+          <div class="breadcrumb">Workspace <span>/</span> <b>Portfolio overview</b></div>
+          <div class="topbar-right"><span class="snapshot-pill"><i></i> MODEL SNAPSHOT</span><div class="top-avatar">AS</div></div>
+        </header>
+
+        <section class="page-heading">
+          <div><div class="eyebrow">BEHAVIORAL · RESIDENTIAL MORTGAGE</div><h1>Portfolio overview</h1><p>A clear view of portfolio risk, modelled PD and capital indicators.</p></div>
+          <div class="heading-actions">
+            <button class="reset-button" id="resetSnapshot" type="button" hidden>↺ Reset snapshot</button>
+            <label class="upload-button" for="csvFile" tabindex="0" role="button"><span>↥</span> Import model CSV</label>
+            <input id="csvFile" type="file" accept=".csv,text/csv" hidden />
+          </div>
+        </section>
+
+        <div class="privacy-banner" id="privacyBanner"><span class="privacy-icon">⌑</span><span><b>Your file stays on this device.</b> CSV data is read in this browser and is never uploaded.</span><button id="dismissPrivacy" aria-label="Dismiss privacy message">×</button></div>
+        <div class="data-status" id="dataStatus" role="status">Showing the project’s aggregate model snapshot. No account-level records are included.</div>
+
+        <section class="kpi-grid" aria-label="Portfolio indicators">
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon blue">◉</span><span class="kpi-label">OBSERVATIONS</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="observations">65,968</div><div class="kpi-foot"><span class="neutral-chip">Development sample</span></div></article>
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon violet">⌁</span><span class="kpi-label">MEAN MoC-ADJUSTED PD</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="meanPd">1.49%</div><div class="kpi-foot"><span class="neutral-chip">Across model observations</span></div></article>
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon orange">◈</span><span class="kpi-label">EXPECTED LOSS</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="expectedLoss">276.12</div><div class="kpi-foot"><span class="neutral-chip">Model exposure units</span></div></article>
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon green">▤</span><span class="kpi-label">AVERAGE RISK WEIGHT</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="riskWeight">70.64%</div><div class="kpi-foot"><span class="neutral-chip">Simplified FIRB-style</span></div></article>
+        </section>
+
+        <section class="content-grid">
+          <article class="panel grade-panel" id="ratings">
+            <div class="panel-heading"><div><div class="panel-kicker">PORTFOLIO DISTRIBUTION</div><h2>Risk by rating grade</h2><p>Observation mix and mean MoC-adjusted PD by grade</p></div><span class="panel-badge">A–G scale</span></div>
+            <div class="chart-legend"><span><i class="legend-dot"></i> Observations</span><span><i class="legend-line"></i> Mean PD</span></div>
+            <div class="grade-list" id="gradeList"></div>
+            <div class="chart-foot"><span>Lower risk</span><div class="risk-gradient"></div><span>Higher risk</span></div>
+          </article>
+
+          <article class="panel model-panel" id="model">
+            <div class="panel-heading"><div><div class="panel-kicker">MODEL SNAPSHOT</div><h2>Method & assumptions</h2><p>Current portfolio-level reference settings</p></div><span class="settings-icon">⚙</span></div>
+            <div class="model-type"><span class="model-symbol">⌂</span><div><strong>Residential mortgage</strong><small>Behavioral scorecard</small></div><span class="status-tag">Prototype</span></div>
+            <div class="assumption-list">
+              <div><span>Working LGD</span><b id="lgd">28.00%</b></div>
+              <div><span>Confidence level</span><b>99.9%</b></div>
+              <div><span>Asset correlation</span><b>15.0%</b></div>
+              <div><span>Capital ratio</span><b>11.5%</b></div>
+              <div><span>EAD basis</span><b>1 unit / observation</b></div>
+            </div>
+            <div class="model-footnote"><span>ⓘ</span><p>Capital figures use the project’s simplified prototype assumptions. EAD is currently set to one unit per observation.</p></div>
+          </article>
+        </section>
+
+        <section class="lower-grid">
+          <article class="panel workflow-panel"><div class="panel-heading"><div><div class="panel-kicker">PROJECT WORKFLOW</div><h2>Risk model components</h2></div></div><div class="workflow-list"><div class="workflow-item"><span class="step-check">✓</span><div><b>Behavioral PD scorecard</b><small>WOE, logistic model and score grades</small></div><span class="workflow-state done">BUILT</span></div><div class="workflow-item"><span class="step-check">✓</span><div><b>PD calibration & MoC</b><small>Grade calibration with Category C adjustment</small></div><span class="workflow-state done">BUILT</span></div><div class="workflow-item"><span class="step-icon">◷</span><div><b>LGD & EAD modelling</b><small>Exposure-level models and validation</small></div><span class="workflow-state pending">IN PROGRESS</span></div><div class="workflow-item"><span class="step-icon">◷</span><div><b>IFRS 9 ECL engine</b><small>Stage, lifetime horizon and discounting</small></div><span class="workflow-state pending">PLANNED</span></div></div></article>
+          <article class="panel grade-table-panel"><div class="panel-heading"><div><div class="panel-kicker">GRADE DETAIL</div><h2>PD overview</h2></div><span class="table-unit">Mean values</span></div><div class="table-wrap"><table><thead><tr><th>GRADE</th><th>ACCOUNTS</th><th>MEAN PD</th><th>RISK WEIGHT</th></tr></thead><tbody id="gradeTable"></tbody></table></div><div class="table-note">Grade-level aggregate metrics from the current model output.</div></article>
+        </section>
+        <footer class="footer"><span>© 2026 Asmit Singh · Credit Risk Studio</span><span>Portfolio analytics <i>•</i> Model development view</span></footer>
+      </main>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>
