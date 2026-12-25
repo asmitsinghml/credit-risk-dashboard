@@ -7,6 +7,7 @@ This is an educational modelling prototype, not a bank reporting service.
 from __future__ import annotations
 
 import io
+import csv
 import os
 from pathlib import Path
 from typing import Any, Literal
@@ -148,10 +149,16 @@ async def _read_upload(file: UploadFile) -> pd.DataFrame:
         raise HTTPException(status_code=413, detail="CSV must be 100 MB or smaller for this prototype.")
     if not raw.strip():
         raise HTTPException(status_code=400, detail="The uploaded CSV is empty.")
+    try:
+        sample = raw[:65_536].decode("utf-8-sig", errors="replace")
+        delimiter = csv.Sniffer().sniff(sample, delimiters=",;\t|").delimiter
+    except csv.Error:
+        delimiter = ","
+
     last_error: Exception | None = None
     for encoding in ("utf-8-sig", "cp1252", "latin1"):
         try:
-            frame = pd.read_csv(io.BytesIO(raw), sep=None, engine="python", encoding=encoding)
+            frame = pd.read_csv(io.BytesIO(raw), sep=delimiter, encoding=encoding)
             break
         except Exception as exc:  # try common CSV encodings before returning a clear client error
             last_error = exc
