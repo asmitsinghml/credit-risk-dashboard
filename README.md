@@ -1,47 +1,43 @@
-# AI Credit Risk Platform
+# Asmit Singh | IFRS 9 Credit Risk Studio
 
-Behavioral residential mortgage credit risk modeling platform by **Asmit Singh**, paired with **Credit Risk Studio** — a dependency-free static dashboard for inspecting portfolio PD, risk grade distribution, expected loss, and simplified Basel-style capital indicators.
+An educational credit risk modelling platform for raw portfolio data. The project combines a static Vercel dashboard with a FastAPI service on Render.
 
-## Repository overview
+## Current application
 
-- `frontend/` — Static web dashboard (`index.html`, `styles.css`, `app.js`). Parses optional user-supplied CSVs locally in the browser; no backend or data upload required.
-- `preprocessing/Behavioral/` — Data reconciliation, EDA, snapshot, performance, feature/variable selection, WOE binning, logistic regression, scorecard, PD calibration, validation, and MoC scripts.
+- `frontend/` — upload and mapping workflow, model validation charts, staging, ECL, capital and account-level export.
+- `api/main.py` — CSV preview and analysis endpoints, baseline calculator and health check.
+- `api/ecl_engine.py` — logistic PD scorecard training, SICR rules, term-structure approximations, scenario-weighted discounted ECL and Basel IRB mortgage capital estimate.
+- `preprocessing/Behavioral/` — separate project development scripts for reconciliation, EDA, WOE, scorecard, PD calibration and validation.
 - `feature_engineering/` — APC and double-trigger feature engineering scripts.
-- `credit_risk/basel/` — Simplified FIRB-style Basel capital engine (`basel_capital.py`).
-- `credit_risk/pd/` — Behavioral individual pipeline integration and CLI account scoring (`behavioral_individual_scoring.py`).
-- `notebooks/` — Roll-rate transition analysis script.
+- `credit_risk/` — existing PD integration and Basel modules.
 
-> Raw, interim, and processed datasets (including `.pkl` artifacts) are excluded via `.gitignore` so account-level records and large binaries are never pushed to GitHub or deployed to Vercel.
+Raw data and model artifacts are excluded from the repository. Uploads are processed transiently by the hosted API; the service does not persist the uploaded CSV or account-level result after responding. Use public or synthetic data for this portfolio demonstration.
 
-## Deploy the dashboard to Vercel
+## Calculation outline
 
-This repository includes `vercel.json` at both the repo root and `frontend/`, so either setup works:
+The selected historical default outcome and eligible borrower/loan columns train a logistic PD scorecard. The app applies Stage 3 for current default or 90+ DPD; Stage 2 for 30+ DPD, mapped restructuring/forbearance, two-notch downgrade, or a 3.5x current-to-origination lifetime PD ratio when the initial PD is supplied. Stage 1 uses 12-month ECL, Stage 2 uses remaining maturity and Stage 3 uses an immediate EAD × LGD shortfall proxy.
 
-1. Import `asmitsinghml/credit-risk-dashboard` into Vercel.
-2. Select branch `main`.
-3. Leave **Framework Preset** as `Other` and **Build Command** empty.
-   - If **Root Directory** is repo root, `vercel.json` serves `frontend/` automatically.
-   - If **Root Directory** is set to `frontend`, `frontend/vercel.json` serves it directly.
-4. Deploy.
+The account-level ECL is scenario-weighted and discounted using EIR. When a contractual EAD schedule is not supplied, the engine uses straight-line principal amortisation and optional SMM. The PD term structure uses a constant-hazard conversion from the modelled target horizon. PD/LGD scenario multipliers are editable illustrative overlays; no macro ODR regression or macro forecast paths are fitted by those factors.
 
-## Backend API on Render
+Basel IRB residential mortgage capital is estimated separately from IFRS 9 loss allowance. Outputs are educational estimates and require independent model validation and jurisdiction-specific review before accounting or regulatory use.
 
-The `api/` service provides a health check, an aggregate dashboard summary, and a transparent `PD × LGD × EAD` baseline calculation. It does not load borrower-level records or trained model artifacts and does not provide model scoring or a complete IFRS 9 ECL.
+## Deployment
 
-The Render Blueprint is [`render.yaml`](render.yaml). In Render, create a new Blueprint Instance from this repository and select the `main` branch. Render uses `api/requirements.txt`, starts `api.main:app`, and checks `/health`. After Render gives the service URL, set `CORS_ORIGINS` to the exact Vercel origin and set `window.CREDIT_RISK_API_BASE` in `frontend/api-config.js` to that service URL. Push those settings to redeploy the Vercel frontend.
+### Vercel
 
-## Local preview (dashboard)
+Deploy `frontend/` as the root directory with the `Other` framework preset and no build command. `frontend/api-config.js` must point to the Render service origin.
 
-```bash
-python -m http.server 8000 --directory frontend
+### Render
+
+The Blueprint is `render.yaml`. It installs `api/requirements.txt`, starts `api.main:app`, and checks `/health`. Configure `CORS_ORIGINS` to the live Vercel origin in Render if preview deployments are not needed.
+
+## Local development
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r api\requirements.txt
+uvicorn api.main:app --reload
 ```
 
-Then open `http://localhost:8000`.
-
-## Python environment setup
-
-```bash
-python -m venv venv
-venv\Scripts\activate
-pip install -r requirements.txt
-```
+Serve the static frontend locally from `frontend/` and set `CREDIT_RISK_API_BASE` in `frontend/api-config.js` to the local API origin.

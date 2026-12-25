@@ -1,20 +1,32 @@
-# Credit Risk Studio
+# IFRS 9 Credit Risk Studio
 
-Personalized frontend for Asmit Singh's AI Credit Risk Platform. This is a dependency-free static site and can be hosted as a Vercel project with `frontend/` as its root directory and no build command.
+Credit Risk Studio is an educational workflow prototype for Asmit Singh's credit risk portfolio. The static Vercel frontend uploads CSV data to the FastAPI service on Render for each analysis. The service does not retain uploaded files or account-level results after the response.
 
-## Dashboard data
+## Workflow
 
-The initial view uses only aggregate values from the project's model summary files. It does not bundle borrower-level or account-level records.
+1. Inspect a raw account-level CSV and confirm the historical default/non-default outcome column.
+2. Auto-select eligible borrower and loan fields, then fit a logistic PD scorecard.
+3. Validate on an out-of-time split when an observation date is usable; otherwise use a stratified holdout. Show ROC AUC, KS, Brier score and a predicted-versus-observed curve.
+4. Apply Stage 3 for a mapped current default or 90+ DPD. Apply Stage 2 for 30+ DPD, mapped restructuring/forbearance, a two-notch rating downgrade, or a current-to-origination lifetime PD ratio of at least 3.5x when the initial lifetime PD is available.
+5. Build an illustrative constant-hazard PD term structure, calculate scenario-weighted ECL and discount with EIR. Stage 1 uses up to 12 months; Stage 2 uses the remaining maturity; Stage 3 uses an immediate EAD × LGD shortfall proxy.
+6. Calculate a separate Basel IRB residential mortgage capital estimate and export account-level outputs.
 
-Use **Import model CSV** to read a local CSV containing `Rating_Grade` and one of `MoC_Adjusted_PD`, `Final_PD`, or `Logistic_PD`. Optional columns are `LGD`, `EAD`, `Expected_Loss`, and `Risk_Weight`. The file is parsed in the browser and is not sent to a server. If `EAD` is missing, the dashboard uses one model unit per row; this is a demo convention, not monetary exposure.
+## Supported fields
 
-The page presents model development indicators. Its current project snapshot uses a simplified Basel-style capital prototype with EAD set to one unit per observation. It is not a production IFRS 9 ECL calculation.
+Column names are detected from common aliases and can be changed in the mapping panel. The model requires a binary historical default outcome and at least one eligible borrower/loan feature. Optional mappings include account ID, date, DPD, current-default flag, EAD/balance, credit limit and CCF, LGD, present-value recoveries and EAD at default, initial lifetime PD, EIR, remaining maturity, SMM, low-credit-risk flag, restructuring flag, initial/current ratings, and LTV.
 
-## Vercel setup
+If a component is missing, the dashboard shows the fallback it used. Defaults include 28% LGD, 12% EIR, 120 months of maturity, no monthly prepayment, scenario weights of 20/50/30%, and 11.5% capital ratio. These are editable demonstration assumptions, not bank policy.
 
-1. Import the GitHub repository into Vercel.
-2. Set **Root Directory** to `frontend`.
-3. Select **Other** as the framework preset; leave build command and output directory empty/default.
-4. Deploy the static files.
+## Method and limits
 
-Deploy only this folder as the site root. Do not copy the project's `data/interim` or `data/raw` folders into the frontend.
+- PD is fitted from the selected historical outcome with regularised logistic regression and automatic imputation/one-hot encoding.
+- If the selected outcome horizon is not 12 months, the fitted probability is converted to a 12-month PD using a constant-hazard assumption.
+- Lifetime PD uses the same constant hazard. EAD uses straight-line principal amortisation and optional monthly SMM when no contractual schedule is supplied.
+- The scenario multipliers are explicit illustrative overlays. The prototype does not fit a macroeconomic ODR regression or ingest forward macro forecast paths.
+- LGD uses a supplied LGD, a mapped PV-recovery/default-EAD ratio, the workbook's LTV proxy, or a clearly labelled configured assumption.
+- Basel capital is estimated using the residential mortgage IRB risk-weight function. Local rule sets, exposure eligibility, floors, supervisory approval and bank-specific buffers are not represented.
+- Outputs are not validated accounting provisions or regulatory capital numbers. Model governance, data lineage, representative samples and independent validation are still required.
+
+## Deploy
+
+Deploy `frontend/` as the Vercel root directory with no build command. The API is deployed from `api/main.py` using `api/requirements.txt` and the repository's `render.yaml`. Set `window.CREDIT_RISK_API_BASE` in `api-config.js` to the deployed Render origin.
