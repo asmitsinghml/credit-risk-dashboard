@@ -200,6 +200,9 @@ def _prepare_dcr_full(frame: pd.DataFrame) -> pd.DataFrame:
     prepared = frame.loc[keep].copy()
     snapshot_time = time.loc[keep]
     future_default_time = event_time.loc[keep]
+    maturity_time = pd.to_numeric(prepared.get("mat_time"), errors="coerce") if "mat_time" in prepared else None
+    if maturity_time is not None:
+        prepared["Remaining_Term_Months"] = (maturity_time - snapshot_time).clip(lower=1).to_numpy()
     prepared["Performance_Default"] = (
         future_default_time.gt(snapshot_time)
         & future_default_time.le(snapshot_time + 12)
@@ -208,6 +211,7 @@ def _prepare_dcr_full(frame: pd.DataFrame) -> pd.DataFrame:
     prepared["Default_Event_Time"] = future_default_time.to_numpy()
     prepared.attrs["preparation_notes"] = [
         "Derived Performance_Default from default_time events over the next 12 monthly observations.",
+        "Mapped balance_time as exposure, LTV_time as LTV, interest_rate_time as EIR, and derived remaining maturity from mat_time minus time.",
         "Kept active snapshots with at least 12 months of observed follow-up; removed already-defaulted and incomplete-horizon rows.",
     ]
     return prepared
