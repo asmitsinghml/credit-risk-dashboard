@@ -456,13 +456,27 @@ function renderCalibration(points) {
   host.className = 'calibration-chart';
   const w = 520, h = 150, left = 30, right = 10, top = 10, bottom = 24;
   const x = index => left + (points.length <= 1 ? 0 : index * (w - left - right) / (points.length - 1));
-  const y = value => top + (1 - Math.max(0, Math.min(1, value))) * (h - top - bottom);
-  const predicted = points.map((point, index) => `${x(index)},${y(point.mean_pd)}`).join(' ');
-  const observed = points.map((point, index) => `${x(index)},${y(point.observed_default_rate)}`).join(' ');
-  const grid = [0, .5, 1].map(value => `<line class="grid" x1="${left}" x2="${w - right}" y1="${y(value)}" y2="${y(value)}"/><text x="0" y="${y(value) + 3}">${(value * 100).toFixed(0)}%</text>`).join('');
-  const circles = points.map((point, index) => `<circle class="pred-point" cx="${x(index)}" cy="${y(point.mean_pd)}" r="2.4"/><circle class="obs-point" cx="${x(index)}" cy="${y(point.observed_default_rate)}" r="2.4"/>`).join('');
-  host.innerHTML = `<svg class="calibration-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Predicted and observed default rate by risk decile">${grid}<line class="axis" x1="${left}" x2="${w - right}" y1="${h - bottom}" y2="${h - bottom}"/><polyline class="pred-line" points="${predicted}"/><polyline class="obs-line" points="${observed}"/>${circles}<text x="${left}" y="${h - 6}">Lower predicted risk</text><text x="${w - 126}" y="${h - 6}">Higher predicted risk</text></svg>`;
-  host.querySelectorAll('.pred-point').forEach(node => node.classList.add('predicted'));
+  // Scale to observed portfolio risk so the decile curves remain readable for low-default books.
+  const peak = Math.max(...points.flatMap(point => [point.mean_pd, point.observed_default_rate]), 0.005);
+  const yMax = Math.max(0.01, Math.ceil(peak * 1.15 * 200) / 200);
+  const y = value => top + (1 - Math.max(0, Math.min(yMax, value)) / yMax) * (h - top - bottom);
+  const smooth = coords => coords.map((point, index) => {
+    if (!index) return `M ${point[0]} ${point[1]}`;
+    const prev = coords[index - 1];
+    const midX = (prev[0] + point[0]) / 2;
+    return `Q ${midX} ${prev[1]} ${midX} ${(prev[1] + point[1]) / 2} T ${point[0]} ${point[1]}`;
+  }).join(' ');
+  const predCoords = points.map((point, index) => [x(index), y(point.mean_pd)]);
+  const obsCoords = points.map((point, index) => [x(index), y(point.observed_default_rate)]);
+  const predicted = smooth(predCoords);
+  const observed = smooth(obsCoords);
+  const predictedArea = `${predicted} L ${predCoords[predCoords.length - 1][0]} ${h - bottom} L ${predCoords[0][0]} ${h - bottom} Z`;
+  const grid = [0, .25, .5, .75, 1].map(fraction => {
+    const value = yMax * fraction;
+    return `<line class="grid" x1="${left}" x2="${w - right}" y1="${y(value)}" y2="${y(value)}"/><text x="${left - 7}" y="${y(value) + 3}" text-anchor="end">${(value * 100).toFixed(1)}%</text>`;
+  }).join('');
+  const circles = points.map((point, index) => `<g class="chart-mark"><circle class="pred-point" cx="${x(index)}" cy="${y(point.mean_pd)}" r="3.2"><title>Risk band ${index + 1}: predicted ${(point.mean_pd * 100).toFixed(2)}%</title></circle><circle class="obs-point" cx="${x(index)}" cy="${y(point.observed_default_rate)}" r="3.2"><title>Risk band ${index + 1}: observed ${(point.observed_default_rate * 100).toFixed(2)}% · ${fmtInt(point.accounts)} loans</title></circle></g>`).join('');
+  host.innerHTML = `<svg class="calibration-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Live model validation chart: predicted and observed default rate by risk band, scaled to portfolio default rates"><defs><linearGradient id="predAreaFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stop-color="#5288f2" stop-opacity=".19"/><stop offset="100%" stop-color="#5288f2" stop-opacity="0"/></linearGradient></defs>${grid}<line class="axis" x1="${left}" x2="${w - right}" y1="${h - bottom}" y2="${h - bottom}"/><path class="pred-area" d="${predictedArea}"/><path class="pred-line" d="${predicted}"/><path class="obs-line" d="${observed}"/>${circles}<text x="${left}" y="${h - 6}">LOWER RISK</text><text x="${w - right}" y="${h - 6}" text-anchor="end">HIGHER RISK</text></svg>`;
 }
 
 function renderStageBars(stages) {
