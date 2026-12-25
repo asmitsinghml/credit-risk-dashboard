@@ -1,10 +1,10 @@
 # IFRS 9 Credit Risk Studio
 
-Credit Risk Studio is an educational workflow prototype for Asmit Singh's credit risk portfolio. The homepage keeps the original aggregate project snapshot. Use its “Open IFRS 9 ECL workspace” option to upload your own raw CSV (up to 100 MB); the separate workspace sends that file to the FastAPI service on Render for each analysis. The service does not retain uploaded files or account-level results after the response.
+Credit Risk Studio is an educational workflow prototype for Asmit Singh's credit risk portfolio. The homepage keeps the original aggregate project snapshot. Its IFRS 9 workspace starts with the project's 65,968-row behavioral mortgage development dataset and supports one-account model scoring; uploading a replacement CSV (up to 100 MB) is optional. User-submitted files and one-account request results are not persisted by the API.
 
-## Single-account calculation
+## One-account model scoring
 
-Use the single-account panel when only one account is available. Enter its account label, EAD, LGD, EIR, maturity and DPD. Supply a 12-month PD or leave it blank to use the selected grade mean from the built-in portfolio snapshot. The calculator applies the same scenario weights, stage triggers, discounting and separate mortgage capital estimate. A grade mean is a proxy and does not score borrower features.
+The IFRS 9 workspace includes the project's 65,968-row behavioral mortgage development dataset. Enter one account's origination and current borrower/loan fields in the top form. The service appends it to the in-memory training frame with `Performance_Default` blank, fits the project scorecard features on the historical labeled records, then scores the new account and calculates staging, scenario-weighted discounted ECL and a separate mortgage capital estimate. The new account's outcome is excluded from fitting. The account row is returned to the browser and is not saved.
 
 ## Workflow
 
@@ -33,4 +33,4 @@ If a component is missing, the dashboard shows the fallback it used. Defaults in
 
 ## Deploy
 
-Deploy `frontend/` as the Vercel root directory with no build command. `index.html` is the portfolio snapshot; `ifrs9.html` is the separate upload and modelling workspace. The API is deployed from `api/main.py` using `api/requirements.txt` and the repository's `render.yaml`. Set `window.CREDIT_RISK_API_BASE` in `api-config.js` to the deployed Render origin.
+Deploy `frontend/` as the Vercel root directory with no build command. `index.html` is the portfolio snapshot; `ifrs9.html` is the upload and modelling workspace. The built-in training CSV is stored in `api/data/behavioral_model_development_dataset.csv` and loaded by the API for one-account scoring. The API is deployed from `api/main.py` using `api/requirements.txt` and the repository's `render.yaml`. Set `window.CREDIT_RISK_API_BASE` in `api-config.js` to the deployed Render origin.

@@ -55,20 +55,26 @@
         </section>
 
         <section class="panel single-account-panel" id="single-account">
-          <div class="panel-heading"><div><div class="panel-kicker">SINGLE ACCOUNT · NO PORTFOLIO UPLOAD</div><h2>Calculate ECL for one account</h2><p>Enter one loan’s label, PD, exposure and credit details to calculate its stage, ECL and capital.</p></div><span class="panel-badge">One account</span></div>
-          <div class="single-account-note"><span>ⓘ</span><p>Leave 12-month PD blank to use the built-in snapshot’s average PD for the selected grade. This is a grade-level proxy, not borrower-feature scoring. Enter a specific PD if you already have one.</p></div>
+          <div class="panel-heading"><div><div class="panel-kicker">PROJECT MODEL · ONE NEW ACCOUNT</div><h2>Score an account with the project training data</h2><p>The historical mortgage portfolio trains the PD scorecard. This account is added with no default outcome, scored, staged and included in ECL.</p></div><span class="panel-badge privacy-badge" id="trainingDataBadge">Loading project data…</span></div>
+          <div class="single-account-note"><span>ⓘ</span><p>Enter the account’s original and current borrower/loan details. The model fits on the project’s historical records only; this account’s blank outcome is never used for training. DPD, default and restructuring fields drive IFRS 9 staging.</p></div>
           <form class="single-account-form" id="singleAccountForm">
             <label>Account label<input id="singleLabel" type="text" maxlength="120" value="New account" required /></label>
-            <label>Risk grade<input id="singleGrade" type="text" list="singleGradeOptions" value="D" maxlength="1" pattern="[A-Fa-f]" required /><datalist id="singleGradeOptions"><option value="A"></option><option value="B"></option><option value="C"></option><option value="D"></option><option value="E"></option><option value="F"></option></datalist></label>
-            <label>12-month PD (%) · optional<input id="singlePd" type="number" min="0" max="100" step="0.001" placeholder="Use grade mean" /></label>
-            <label>EAD / current balance<input id="singleEad" type="number" min="0" step="0.01" value="100000" required /></label>
-            <label>LGD (%)<input id="singleLgd" type="number" min="0" max="100" step="0.1" value="28" required /></label>
-            <label>EIR (%)<input id="singleEir" type="number" min="-99" max="200" step="0.1" value="12" required /></label>
-            <label>Remaining maturity (months)<input id="singleMaturity" type="number" min="1" max="600" step="1" value="120" required /></label>
-            <label>Current DPD<input id="singleDpd" type="number" min="0" max="36500" step="1" value="0" required /></label>
-            <label>Initial lifetime PD (%) · optional<input id="singleInitialPd" type="number" min="0" max="100" step="0.001" placeholder="Needed for 3.5× SICR check" /></label>
+            <label>Origination time<input id="singleOriginationTime" type="number" step="0.01" value="0" required /></label>
+            <label>Current / snapshot time<input id="singleCurrentTime" type="number" step="0.01" value="24" required /></label>
+            <label>Maturity time<input id="singleMaturityTime" type="number" step="0.01" value="120" required /></label>
+            <label>Original balance<input id="singleOriginalBalance" type="number" min="0.01" step="0.01" value="200000" required /></label>
+            <label>Current balance / EAD<input id="singleCurrentBalance" type="number" min="0" step="0.01" value="180000" required /></label>
+            <label>FICO at origination<input id="singleFico" type="number" min="300" max="850" step="1" value="700" required /></label>
+            <label>Original LTV (%)<input id="singleOriginalLtv" type="number" min="0" max="200" step="0.1" value="80" required /></label>
+            <label>Current LTV (%)<input id="singleCurrentLtv" type="number" min="0" max="200" step="0.1" value="70" required /></label>
+            <label>State code<input id="singleState" type="text" minlength="2" maxlength="2" value="CA" required /></label>
+            <label>Original interest rate (%)<input id="singleOriginalRate" type="number" min="0" max="100" step="0.01" value="6.5" required /></label>
+            <label>Current interest rate / EIR (%)<input id="singleCurrentRate" type="number" min="0" max="100" step="0.01" value="6.5" required /></label>
+            <label>Days past due<input id="singleDpd" type="number" min="0" max="36500" step="1" value="0" required /></label>
+            <label>Initial lifetime PD (%) · optional<input id="singleInitialPd" type="number" min="0" max="100" step="0.001" placeholder="For the 3.5× SICR check" /></label>
+            <label class="single-check"><input id="singleCurrentDefault" type="checkbox" /> Currently defaulted / credit-impaired</label>
             <label class="single-check"><input id="singleRestructured" type="checkbox" /> Restructured / forborne</label>
-            <button class="button button-primary" id="singleCalculateButton" type="submit">Calculate this account <span>→</span></button>
+            <button class="button button-primary" id="singleCalculateButton" type="submit">Score account &amp; calculate ECL <span>→</span></button>
           </form>
           <div class="single-result" id="singleAccountResult" role="status" aria-live="polite" hidden></div>
         </section>
@@ -81,12 +87,12 @@
         </section>
 
         <section class="panel data-panel" id="data-model">
-          <div class="panel-heading"><div><div class="panel-kicker">01 · PORTFOLIO INPUT</div><h2>Bring the raw loan data</h2><p>Upload account-level CSV. The app detects columns, trains the PD model and calculates the outputs below.</p></div><span class="panel-badge privacy-badge">🔒 No persistent file storage</span></div>
+          <div class="panel-heading"><div><div class="panel-kicker">01 · PORTFOLIO INPUT</div><h2>Project training portfolio is ready</h2><p>The original account-level model development dataset is included. Upload another CSV only when you want to replace it.</p></div><span class="panel-badge privacy-badge">Original data included</span></div>
           <div class="upload-zone" id="dropZone">
-            <div class="upload-icon">↥</div><div class="upload-copy"><strong id="fileName">Drop your CSV here or browse files</strong><span id="fileDetails">No PD output column needed. A historical default outcome is required to train the model.</span></div>
+            <div class="upload-icon">↥</div><div class="upload-copy"><strong id="fileName">Original project dataset is loading…</strong><span id="fileDetails">You can optionally upload another CSV to inspect and model it.</span></div>
             <label class="button button-secondary" for="csvFile">Choose CSV</label><input id="csvFile" type="file" accept=".csv,text/csv" hidden />
           </div>
-          <div class="data-note"><span>ⓘ</span><p>Upload is sent to the modelling API for this analysis. The service does not retain the uploaded file or account-level outputs after responding. Use synthetic or public data for this portfolio demo.</p></div>
+          <div class="data-note"><span>ⓘ</span><p>The built-in training portfolio stays on the modelling service. A new account is scored in memory and its details are not saved after the response. Uploaded replacement CSVs are also processed for the request only.</p></div>
           <div class="action-row"><div class="data-status" id="dataStatus" role="status" aria-live="polite">Waiting for a CSV file.</div><button class="button button-primary" id="previewButton" type="button" disabled>Inspect dataset <span>→</span></button></div>
 
           <section class="config-panel" id="configPanel" hidden>

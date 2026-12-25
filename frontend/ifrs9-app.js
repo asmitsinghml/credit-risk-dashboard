@@ -67,44 +67,54 @@ el('singleAccountForm').addEventListener('submit', async event => {
   const button = el('singleCalculateButton');
   const resultHost = el('singleAccountResult');
   button.disabled = true;
-  button.textContent = 'Calculating…';
+  button.textContent = 'Scoring with project data…';
   resultHost.hidden = false;
   resultHost.className = 'single-result loading';
-  resultHost.textContent = 'Calculating stage, scenario-weighted ECL and capital for this account…';
+  resultHost.textContent = 'Fitting the PD scorecard on the project training portfolio, then scoring this account and calculating its stage, ECL and capital…';
   const payload = {
     account_label: el('singleLabel').value.trim(),
-    risk_grade: el('singleGrade').value.trim().toUpperCase(),
-    pd_12m: singlePercentInput('singlePd'),
-    ead: Number(el('singleEad').value),
-    lgd: Number(el('singleLgd').value) / 100,
-    eir: Number(el('singleEir').value) / 100,
-    maturity_months: Number(el('singleMaturity').value),
+    origination_time: Number(el('singleOriginationTime').value),
+    current_time: Number(el('singleCurrentTime').value),
+    maturity_time: Number(el('singleMaturityTime').value),
+    original_balance: Number(el('singleOriginalBalance').value),
+    current_balance: Number(el('singleCurrentBalance').value),
+    fico: Number(el('singleFico').value),
+    original_ltv: Number(el('singleOriginalLtv').value),
+    current_ltv: Number(el('singleCurrentLtv').value),
+    state: el('singleState').value.trim().toUpperCase(),
+    original_interest_rate: Number(el('singleOriginalRate').value),
+    current_interest_rate: Number(el('singleCurrentRate').value),
     dpd: Number(el('singleDpd').value),
-    initial_lifetime_pd: singlePercentInput('singleInitialPd'),
+    initial_lifetime_pd_percent: el('singleInitialPd').value.trim() === '' ? null : Number(el('singleInitialPd').value),
+    current_default: el('singleCurrentDefault').checked,
     restructured: el('singleRestructured').checked,
-    relative_sicr_threshold: 3.5,
   };
   try {
     if (!API_BASE_URL) throw new Error('The modelling API address is not configured.');
-    const response = await fetch(`${API_BASE_URL}/api/v1/ifrs9/single-account`, {
+    const response = await fetch(`${API_BASE_URL}/api/v1/ifrs9/project-data/score-account`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
     const body = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(safeMessage(body, `The API returned ${response.status}.`));
-    renderSingleAccount(body);
+    latestAnalysis = body;
+    lastResults = body.results || [];
+    renderResults(body);
+    renderModelAccount(body);
+    el('runState').textContent = 'PROJECT MODEL SCORED';
+    el('resultSubtitle').textContent = `${fmtInt(body.training_source.historical_rows)} historical rows + ${payload.account_label}`;
   } catch (error) {
     resultHost.className = 'single-result error';
     resultHost.textContent = error.message;
   } finally {
     button.disabled = false;
-    button.innerHTML = 'Calculate this account <span>→</span>';
+    button.innerHTML = 'Score account &amp; calculate ECL <span>→</span>';
   }
 });
 
-function renderSingleAccount(result) {
-  const account = result.account;
+function renderModelAccount(result) {
+  const account = result.new_account;
   const host = el('singleAccountResult');
   host.hidden = false;
   host.className = 'single-result';
@@ -112,21 +122,21 @@ function renderSingleAccount(result) {
   const heading = document.createElement('div');
   heading.className = 'single-result-heading';
   const title = document.createElement('h3');
-  title.textContent = `${account.account_label} · ${account.stage}`;
+  title.textContent = `${account.Account_ID} · ${account.Stage}`;
   const note = document.createElement('p');
-  note.textContent = `${account.stage_reason} · ${account.pd_source}. ${result.status}`;
+  note.textContent = `Scored from ${fmtInt(result.training_source.historical_rows)} historical rows; the new account outcome was blank and excluded from model fitting. ${result.status}`;
   heading.append(title, note);
   const grid = document.createElement('div');
   grid.className = 'single-result-grid';
   const values = [
-    ['12-month PD', fmtPct(account.pd_12m)],
-    ['Lifetime PD', fmtPct(account.lifetime_pd)],
-    ['EAD', fmtNum(account.ead)],
-    ['LGD', fmtPct(account.lgd)],
-    ['ECL', fmtNum(account.ecl)],
-    ['Risk weight', fmtPct(account.risk_weight)],
-    ['RWA', fmtNum(account.rwa)],
-    ['Capital requirement', fmtNum(account.capital_requirement)],
+    ['12-month PD', fmtPct(account.PD_12M)],
+    ['Lifetime PD', fmtPct(account.Lifetime_PD)],
+    ['EAD', fmtNum(account.EAD)],
+    ['LGD', fmtPct(account.LGD)],
+    ['Stage', account.Stage],
+    ['ECL', fmtNum(account.ECL)],
+    ['Risk weight', fmtPct(account.Risk_Weight)],
+    ['Capital requirement', fmtNum(account.Capital_Requirement)],
   ];
   values.forEach(([label, value]) => {
     const item = document.createElement('div');
@@ -136,6 +146,29 @@ function renderSingleAccount(result) {
   });
   host.append(heading, grid);
 }
+
+async function loadProjectTrainingData() {
+  const badge = el('trainingDataBadge');
+  try {
+    if (!API_BASE_URL) throw new Error('API address is not configured');
+    const response = await fetch(`${API_BASE_URL}/api/v1/ifrs9/project-data/preview`);
+    const preview = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(safeMessage(preview, `The API returned ${response.status}.`));
+    showMapping(preview);
+    el('fileName').textContent = `${fmtInt(preview.rows)} historical training records loaded`;
+    el('fileDetails').textContent = 'The one-account form above scores against this project dataset. Upload a CSV only to replace the built-in portfolio.';
+    el('dataStatus').textContent = 'Original project training dataset is ready; one new account will be scored against it.';
+    el('dataStatus').className = 'data-status success';
+    badge.textContent = `${fmtInt(preview.rows)} rows ready`;
+  } catch (error) {
+    badge.textContent = 'Project data unavailable';
+    badge.classList.remove('privacy-badge');
+    el('dataStatus').textContent = `Could not load the original training portfolio: ${error.message}`;
+    el('dataStatus').className = 'data-status error';
+  }
+}
+
+loadProjectTrainingData();
 
 function chooseFile(file) {
   if (!file) return;

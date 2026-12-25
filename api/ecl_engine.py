@@ -590,7 +590,15 @@ def analyse_portfolio(frame: pd.DataFrame, config: dict[str, Any]) -> dict[str, 
                 "Risk_Weight": float(row.Risk_Weight), "RWA": float(row.RWA), "Capital_Requirement": float(row.Capital_Requirement),
             }
             for row in outputs.itertuples(index=False)
-        ],
+        ] if config.get("include_results", True) else [],
+        "last_account": {
+            "Account_ID": str(outputs.iloc[-1].Account_ID), "Risk_Grade": str(outputs.iloc[-1].Risk_Grade),
+            "Stage": str(outputs.iloc[-1].Stage), "PD_12M": float(outputs.iloc[-1].PD_12M),
+            "Lifetime_PD": float(outputs.iloc[-1].Lifetime_PD), "LGD": float(outputs.iloc[-1].LGD),
+            "EAD": float(outputs.iloc[-1].EAD), "ECL_12M": float(outputs.iloc[-1].ECL_12M),
+            "ECL": float(outputs.iloc[-1].ECL), "Risk_Weight": float(outputs.iloc[-1].Risk_Weight),
+            "RWA": float(outputs.iloc[-1].RWA), "Capital_Requirement": float(outputs.iloc[-1].Capital_Requirement),
+        } if config.get("include_last_account", False) else None,
         "privacy": "The service does not retain uploaded CSVs or account-level outputs after responding.",
         "status": "Prototype: model estimates and assumptions require independent validation before any accounting or regulatory use.",
     }

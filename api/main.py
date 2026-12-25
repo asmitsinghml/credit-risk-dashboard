@@ -7,13 +7,12 @@ This is an educational modelling prototype, not a bank reporting service.
 from __future__ import annotations
 
 import io
-import math
 import os
+from pathlib import Path
 from typing import Any, Literal
 
 import pandas as pd
 import numpy as np
-from scipy.special import ndtr, ndtri
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -96,26 +95,29 @@ class AnalysisConfig(BaseModel):
     scenario_weights: dict[str, float] = Field(default_factory=lambda: {"Upside": 0.2, "Base": 0.5, "Downside": 0.3})
     pd_scenario_multipliers: dict[str, float] = Field(default_factory=lambda: {"Upside": 0.8, "Base": 1.0, "Downside": 1.3})
     lgd_scenario_multipliers: dict[str, float] = Field(default_factory=lambda: {"Upside": 0.9, "Base": 1.0, "Downside": 1.1})
+    include_results: bool = True
+    include_last_account: bool = False
 
 
-class SingleAccountRequest(BaseModel):
+class ModelAccountRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     account_label: str = Field(min_length=1, max_length=120)
-    risk_grade: Literal["A", "B", "C", "D", "E", "F"] = "D"
-    pd_12m: float | None = Field(default=None, ge=0, le=1)
-    ead: float = Field(ge=0)
-    lgd: float = Field(default=0.28, ge=0, le=1)
-    eir: float = Field(default=0.12, ge=-0.99, le=2)
-    maturity_months: float = Field(default=120, gt=0, le=600)
+    origination_time: float
+    current_time: float
+    maturity_time: float
+    original_balance: float = Field(gt=0)
+    current_balance: float = Field(ge=0)
+    fico: float = Field(ge=300, le=850)
+    original_ltv: float = Field(ge=0, le=200)
+    current_ltv: float = Field(ge=0, le=200)
+    state: str = Field(min_length=2, max_length=2)
+    original_interest_rate: float = Field(ge=0, le=100)
+    current_interest_rate: float = Field(ge=0, le=100)
     dpd: int = Field(default=0, ge=0, le=36500)
-    initial_lifetime_pd: float | None = Field(default=None, ge=0, le=1)
+    current_default: bool = False
+    initial_lifetime_pd_percent: float | None = Field(default=None, ge=0, le=100)
     restructured: bool = False
-    relative_sicr_threshold: float = Field(default=3.5, ge=1, le=100)
-    capital_ratio: float = Field(default=0.115, gt=0, le=1)
-    asset_correlation: float = Field(default=0.15, gt=0, lt=1)
-    confidence_level: float = Field(default=0.999, gt=0.5, lt=1)
-    scenario_weights: dict[str, float] = Field(default_factory=lambda: {"Upside": 0.2, "Base": 0.5, "Downside": 0.3})
 
 
 app = FastAPI(
@@ -191,110 +193,6 @@ def dashboard_summary() -> dict[str, Any]:
     }
 
 
-@app.post("/api/v1/ifrs9/single-account", tags=["IFRS 9 workflow"])
-def calculate_single_account(payload: SingleAccountRequest) -> dict[str, Any]:
-    """Calculate a transparent, one-account ECL estimate without fitting a model."""
-    grade_lookup = {row["grade"]: row["moc_adjusted_pd"] for row in GRADE_SUMMARY}
-    pd12 = float(payload.pd_12m if payload.pd_12m is not None else grade_lookup[payload.risk_grade])
-    term_years = max(payload.maturity_months / 12.0, 1.0 / 12.0)
-    lifetime_pd = 1 - (1 - pd12) ** term_years
-    stage3 = payload.dpd >= 90
-    pd_ratio_trigger = (
-        payload.initial_lifetime_pd is not None
-        and payload.initial_lifetime_pd > 0
-        and lifetime_pd / payload.initial_lifetime_pd >= payload.relative_sicr_threshold
-    )
-    stage2 = not stage3 and (payload.dpd >= 30 or payload.restructured or pd_ratio_trigger)
-    stage = "Stage 3" if stage3 else "Stage 2" if stage2 else "Stage 1"
-    stage_reason = (
-        "90+ days past due"
-        if stage3
-        else "30+ days past due"
-        if payload.dpd >= 30
-        else "Restructured/forborne"
-        if payload.restructured
-        else f"Lifetime PD ratio ≥ {payload.relative_sicr_threshold:g}x"
-        if pd_ratio_trigger
-        else "No mapped SICR trigger"
-    )
-
-    scenario_defaults = {"Upside": 0.2, "Base": 0.5, "Downside": 0.3}
-    pd_multipliers = {"Upside": 0.8, "Base": 1.0, "Downside": 1.3}
-    lgd_multipliers = {"Upside": 0.9, "Base": 1.0, "Downside": 1.1}
-    scenario_defaults.update({str(k): float(v) for k, v in payload.scenario_weights.items()})
-    weight_total = sum(max(0.0, value) for value in scenario_defaults.values())
-    if weight_total <= 0:
-        raise HTTPException(status_code=422, detail="Scenario weights must have a positive total.")
-    weights = {name: max(0.0, value) / weight_total for name, value in scenario_defaults.items()}
-
-    ecl_by_scenario: dict[str, float] = {}
-    for scenario in weights:
-        pd_factor = pd_multipliers.get(scenario, 1.0)
-        lgd_factor = lgd_multipliers.get(scenario, 1.0)
-        scenario_pd = float(np.clip(1 - (1 - pd12) ** pd_factor, 0, 1))
-        scenario_lgd = float(np.clip(payload.lgd * lgd_factor, 0, 1))
-        if stage3:
-            scenario_ecl = payload.ead * scenario_lgd
-        else:
-            scenario_ecl = 0.0
-            max_years = max(1, min(50, int(math.ceil(term_years))))
-            for year in range(max_years):
-                span = float(np.clip(term_years - year, 0, 1))
-                if stage == "Stage 1" and year > 0:
-                    continue
-                if stage == "Stage 2" and span <= 0:
-                    continue
-                marginal_pd = (1 - scenario_pd) ** year * (1 - (1 - scenario_pd) ** span)
-                ead_at_default = payload.ead * max(0.0, 1 - year / term_years)
-                discount_time = year + max(span, 0.5) / 2
-                scenario_ecl += marginal_pd * scenario_lgd * ead_at_default / (1 + payload.eir) ** discount_time
-        ecl_by_scenario[scenario] = scenario_ecl
-
-    ecl = sum(ecl_by_scenario[name] * weights[name] for name in weights)
-    scenario_rows = [
-        {"scenario": name, "weight": weights[name], "pd_multiplier": pd_multipliers.get(name, 1.0), "lgd_multiplier": lgd_multipliers.get(name, 1.0), "ecl": ecl_by_scenario[name]}
-        for name in weights
-    ]
-    phi_pd = float(ndtri(np.clip(pd12, 1e-8, 1 - 1e-8)))
-    stress_pd = float(ndtr((phi_pd + math.sqrt(payload.asset_correlation) * float(ndtri(payload.confidence_level))) / math.sqrt(1 - payload.asset_correlation)))
-    k = max(payload.lgd * stress_pd - pd12 * payload.lgd, 0.0)
-    if stage3 and payload.ead > 0:
-        k = max(payload.lgd - ecl / payload.ead, 0.0)
-    risk_weight = 12.5 * k
-    rwa = risk_weight * payload.ead
-
-    return {
-        "account": {
-            "account_label": payload.account_label,
-            "risk_grade": payload.risk_grade,
-            "pd_12m": pd12,
-            "pd_source": "Manually supplied 12-month PD" if payload.pd_12m is not None else "Built-in portfolio snapshot grade mean",
-            "lifetime_pd": lifetime_pd,
-            "lgd": payload.lgd,
-            "ead": payload.ead,
-            "stage": stage,
-            "stage_reason": stage_reason,
-            "eir": payload.eir,
-            "maturity_months": payload.maturity_months,
-            "ecl_12m": sum(row["ecl"] * row["weight"] for row in scenario_rows) if stage == "Stage 1" else None,
-            "ecl": ecl,
-            "risk_weight": risk_weight,
-            "rwa": rwa,
-            "capital_requirement": rwa * payload.capital_ratio,
-        },
-        "scenarios": scenario_rows,
-        "assumptions": {
-            "scenario_weights_normalised": weights,
-            "capital_ratio": payload.capital_ratio,
-            "asset_correlation": payload.asset_correlation,
-            "confidence_level": payload.confidence_level,
-            "lifetime_pd_method": "Constant hazard from 12-month PD",
-            "ead_profile": "Straight-line principal amortisation for Stage 2",
-        },
-        "status": "Single-account estimate using the submitted PD (or built-in grade mean) and stated assumptions; it does not train or apply borrower-feature scoring.",
-    }
-
-
 @app.post("/api/v1/ifrs9/preview", tags=["IFRS 9 workflow"])
 async def preview_csv(file: UploadFile = File(...)) -> dict[str, Any]:
     frame = await _read_upload(file)
@@ -303,6 +201,120 @@ async def preview_csv(file: UploadFile = File(...)) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"file_name": file.filename or "portfolio.csv", **preview}
+
+
+MODEL_DATA_PATH = Path(__file__).resolve().parent / "data" / "behavioral_model_development_dataset.csv"
+MODEL_FEATURES = [
+    "MOB", "time", "state_orig_time", "mat_time", "interest_rate_time", "LTV_time",
+    "FICO_orig_time", "balance_orig_time", "Interest_Rate_orig_time", "Liquidity_Trigger", "LTV_orig_time",
+]
+
+
+def _model_training_frame() -> pd.DataFrame:
+    if not MODEL_DATA_PATH.is_file():
+        raise HTTPException(status_code=503, detail="The built-in project training dataset is unavailable on the modelling service.")
+    try:
+        frame = pd.read_csv(MODEL_DATA_PATH)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Could not read the built-in project training dataset: {exc}") from exc
+    frame["Remaining_Term_Months"] = (pd.to_numeric(frame["mat_time"], errors="coerce") - pd.to_numeric(frame["time"], errors="coerce")).clip(lower=1, upper=600)
+    frame["Days_Past_Due"] = 0
+    frame["Current_Default"] = 0
+    frame["Initial_Lifetime_PD"] = np.nan
+    frame["Restructured"] = 0
+    return frame
+
+
+@app.get("/api/v1/ifrs9/project-data/preview", tags=["IFRS 9 workflow"])
+def preview_project_data() -> dict[str, Any]:
+    frame = _model_training_frame()
+    preview = preview_frame(frame)
+    preview["detected"].update({
+        "target": "Performance_Default", "id": "id", "ead": "balance_time",
+        "dpd": "Days_Past_Due", "current_default": "Current_Default",
+        "initial_pd": "Initial_Lifetime_PD", "eir": "interest_rate_time",
+        "maturity": "Remaining_Term_Months", "restructured": "Restructured", "ltv": "LTV_time",
+    })
+    preview["suggested_features"] = MODEL_FEATURES
+    preview["file_name"] = "Original project training portfolio"
+    preview["source"] = "behavioral_model_development_dataset.csv"
+    return preview
+
+
+@app.post("/api/v1/ifrs9/project-data/score-account", tags=["IFRS 9 workflow"])
+def score_project_account(payload: ModelAccountRequest) -> dict[str, Any]:
+    if payload.current_time < payload.origination_time:
+        raise HTTPException(status_code=422, detail="Current time must be on or after origination time.")
+    if payload.maturity_time <= payload.current_time:
+        raise HTTPException(status_code=422, detail="Maturity time must be later than the current snapshot time.")
+
+    frame = _model_training_frame()
+    new_row: dict[str, Any] = {column: np.nan for column in frame.columns}
+    new_row.update({
+        "id": payload.account_label,
+        "time": payload.current_time,
+        "orig_time": payload.origination_time,
+        "mat_time": payload.maturity_time,
+        "balance_time": payload.current_balance,
+        "LTV_time": payload.current_ltv,
+        "interest_rate_time": payload.current_interest_rate,
+        "balance_orig_time": payload.original_balance,
+        "FICO_orig_time": payload.fico,
+        "LTV_orig_time": payload.original_ltv,
+        "Interest_Rate_orig_time": payload.original_interest_rate,
+        "state_orig_time": payload.state.strip().upper(),
+        "MOB": payload.current_time - payload.origination_time,
+        "Liquidity_Trigger": int(payload.current_balance > payload.original_balance),
+        "Performance_Default": np.nan,
+        "Remaining_Term_Months": payload.maturity_time - payload.current_time,
+        "Days_Past_Due": payload.dpd,
+        "Current_Default": int(payload.current_default),
+        "Initial_Lifetime_PD": payload.initial_lifetime_pd_percent / 100 if payload.initial_lifetime_pd_percent is not None else np.nan,
+        "Restructured": int(payload.restructured),
+    })
+    frame = pd.concat([frame, pd.DataFrame([new_row])], ignore_index=True)
+
+    config = AnalysisConfig(
+        target_column="Performance_Default",
+        feature_columns=MODEL_FEATURES,
+        id_column="id",
+        dpd_column="Days_Past_Due",
+        current_default_column="Current_Default",
+        ead_column="balance_time",
+        initial_pd_column="Initial_Lifetime_PD",
+        eir_column="interest_rate_time",
+        maturity_column="Remaining_Term_Months",
+        restructured_column="Restructured",
+        ltv_column="LTV_time",
+        default_lgd=0.28,
+        default_eir=0.12,
+        default_maturity_months=120,
+        target_horizon_months=12,
+        relative_sicr_threshold=3.5,
+        mortgage_lgd_alpha=0.75,
+        ltv_break_even=0.70,
+        capital_ratio=0.115,
+        asset_correlation=0.15,
+        confidence_level=0.999,
+        include_results=False,
+        include_last_account=True,
+    )
+    try:
+        result = analyse_portfolio(frame, config.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    account = result.pop("last_account")
+    result["results"] = [account]
+    result["new_account"] = account
+    result["file_name"] = "Original project training portfolio + one new account"
+    result["training_source"] = {
+        "file_name": "behavioral_model_development_dataset.csv",
+        "historical_rows": int(len(frame) - 1),
+        "outcome_column": "Performance_Default",
+        "scored_account_outcome": "Blank; excluded from model fitting",
+        "feature_columns": MODEL_FEATURES,
+    }
+    return result
 
 
 @app.post("/api/v1/ifrs9/analyse", tags=["IFRS 9 workflow"])
