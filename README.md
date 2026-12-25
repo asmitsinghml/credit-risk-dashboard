@@ -24,6 +24,12 @@ This repository includes `vercel.json` at both the repo root and `frontend/`, so
    - If **Root Directory** is set to `frontend`, `frontend/vercel.json` serves it directly.
 4. Deploy.
 
+## Backend API on Render
+
+The `api/` service provides a health check, an aggregate dashboard summary, and a transparent `PD × LGD × EAD` baseline calculation. It does not load borrower-level records or trained model artifacts and does not provide model scoring or a complete IFRS 9 ECL.
+
+The Render Blueprint is [`render.yaml`](render.yaml). In Render, create a new Blueprint Instance from this repository and select the `main` branch. Render uses `api/requirements.txt`, starts `api.main:app`, and checks `/health`. After Render gives the service URL, set `CORS_ORIGINS` to the exact Vercel origin and set `window.CREDIT_RISK_API_BASE` in `frontend/api-config.js` to that service URL. Push those settings to redeploy the Vercel frontend.
+
 ## Local preview (dashboard)
 
 ```bash

@@ -7,6 +7,7 @@
     <meta name="description" content="Asmit Singh's credit risk portfolio dashboard." />
     <title>Credit Risk Studio | Asmit Singh</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="api.css" />
   </head>
   <body>
     <div class="app-shell">
@@ -84,9 +85,11 @@
           <article class="panel workflow-panel"><div class="panel-heading"><div><div class="panel-kicker">PROJECT WORKFLOW</div><h2>Risk model components</h2></div></div><div class="workflow-list"><div class="workflow-item"><span class="step-check">✓</span><div><b>Behavioral PD scorecard</b><small>WOE, logistic model and score grades</small></div><span class="workflow-state done">BUILT</span></div><div class="workflow-item"><span class="step-check">✓</span><div><b>PD calibration & MoC</b><small>Grade calibration with Category C adjustment</small></div><span class="workflow-state done">BUILT</span></div><div class="workflow-item"><span class="step-icon">◷</span><div><b>LGD & EAD modelling</b><small>Exposure-level models and validation</small></div><span class="workflow-state pending">IN PROGRESS</span></div><div class="workflow-item"><span class="step-icon">◷</span><div><b>IFRS 9 ECL engine</b><small>Stage, lifetime horizon and discounting</small></div><span class="workflow-state pending">PLANNED</span></div></div></article>
           <article class="panel grade-table-panel"><div class="panel-heading"><div><div class="panel-kicker">GRADE DETAIL</div><h2>PD overview</h2></div><span class="table-unit">Mean values</span></div><div class="table-wrap"><table><thead><tr><th>GRADE</th><th>ACCOUNTS</th><th>MEAN PD</th><th>RISK WEIGHT</th></tr></thead><tbody id="gradeTable"></tbody></table></div><div class="table-note">Grade-level aggregate metrics from the current model output.</div></article>
         </section>
+        <section class="panel calculator-panel" id="calculator"><div class="panel-heading"><div><div class="panel-kicker">API CALCULATOR</div><h2>Baseline expected loss</h2><p>Simple PD × LGD × EAD calculation through the backend API</p></div><span class="panel-badge">Illustrative only</span></div><form id="baselineForm" class="calculator-form"><label>PD (%)<input id="inputPd" type="number" min="0" max="100" step="0.01" value="1.5" required /></label><label>LGD (%)<input id="inputLgd" type="number" min="0" max="100" step="0.01" value="28" required /></label><label>EAD<input id="inputEad" type="number" min="0" step="0.01" value="100000" required /></label><button class="calculate-button" type="submit">Calculate</button></form><div class="calculator-result" id="calculatorResult" role="status">Backend URL is not connected yet.</div><div class="table-note">No scenario weighting, discounting, staging or lifetime PD term structures are applied.</div></section>
         <footer class="footer"><span>© 2026 Asmit Singh · Credit Risk Studio</span><span>Portfolio analytics <i>•</i> Model development view</span></footer>
       </main>
     </div>
+    <script src="api-config.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -22,6 +22,7 @@ const fmtNum = n => Number.isFinite(n)
   ? new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
   : '—';
 const el = id => document.getElementById(id);
+const API_BASE_URL = String(window.CREDIT_RISK_API_BASE || '').replace(/\/$/, '');
 
 function render(data, sourceLabel, isCustom = false) {
   el('observations').textContent = fmtInt(data.observations);
@@ -227,6 +228,29 @@ function summarize(rows) {
   };
 }
 
+async function loadApiSummary() {
+  if (!API_BASE_URL) return;
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/dashboard/summary`);
+    if (!response.ok) throw new Error(`API returned ${response.status}`);
+    const body = await response.json();
+    const summary = body.summary;
+    render({
+      observations: summary.observations,
+      totalEad: summary.total_ead_units,
+      meanPd: summary.mean_moc_adjusted_pd,
+      expectedLoss: summary.total_expected_loss_units,
+      averageRiskWeight: summary.average_risk_weight,
+      lgd: summary.working_lgd,
+      grades: summary.grades.map(g => ({ grade:g.grade, count:g.observations, pd:g.moc_adjusted_pd, riskWeight:g.risk_weight }))
+    }, 'Live aggregate summary loaded from the backend API. No account-level records are included.');
+    el('calculatorResult').textContent = 'Backend connected. Enter PD, LGD and EAD to calculate the illustrative baseline.';
+  } catch (error) {
+    const status = el('dataStatus');
+    status.textContent = `Backend not reachable (${error.message}); showing the bundled aggregate snapshot.`;
+  }
+}
+
 el('csvFile').addEventListener('change', async event => {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -282,3 +306,35 @@ navLinks.forEach(link => link.addEventListener('click', () => {
 }));
 
 render(initialData, SNAPSHOT_STATUS, false);
+loadApiSummary();
+
+el('baselineForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const result = el('calculatorResult');
+  if (!API_BASE_URL) {
+    result.textContent = 'Backend URL abhi configured nahi hai. Render deploy ke baad api-config.js update karenge.';
+    return;
+  }
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  result.textContent = 'Calculating…';
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/ecl/baseline`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pd: Number(el('inputPd').value) / 100,
+        lgd: Number(el('inputLgd').value) / 100,
+        ead: Number(el('inputEad').value),
+        pd_horizon: 'unspecified'
+      })
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail?.[0]?.msg || `API returned ${response.status}`);
+    result.textContent = `Baseline expected loss: ${fmtNum(body.expected_loss)} (same unit as EAD). This is not a full IFRS 9 ECL result.`;
+  } catch (error) {
+    result.textContent = `Calculation failed: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
