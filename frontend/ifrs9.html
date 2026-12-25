@@ -22,6 +22,7 @@
         <div class="nav-label">WORKSPACE</div>
         <nav class="nav-links" aria-label="Main navigation">
           <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span> Overview</a>
+          <a class="nav-link" href="#single-account"><span class="nav-icon">◉</span> Single account</a>
           <a class="nav-link" href="#data-model"><span class="nav-icon">▤</span> Data &amp; model</a>
           <a class="nav-link" href="#staging"><span class="nav-icon">⌁</span> Staging</a>
           <a class="nav-link" href="#ecl-results"><span class="nav-icon">◉</span> ECL results</a>
@@ -51,6 +52,25 @@
         <section class="hero page-heading">
           <div><div class="eyebrow">EXPECTED CREDIT LOSS · MODEL WORKSPACE</div><h1>IFRS 9, from portfolio data to provision.</h1><p>Train a PD scorecard, assess credit deterioration and calculate scenario-weighted, discounted ECL.</p></div>
           <a class="hero-link" href="index.html">← Portfolio dashboard</a>
+        </section>
+
+        <section class="panel single-account-panel" id="single-account">
+          <div class="panel-heading"><div><div class="panel-kicker">SINGLE ACCOUNT · NO PORTFOLIO UPLOAD</div><h2>Calculate ECL for one account</h2><p>Enter one loan’s label, PD, exposure and credit details to calculate its stage, ECL and capital.</p></div><span class="panel-badge">One account</span></div>
+          <div class="single-account-note"><span>ⓘ</span><p>Leave 12-month PD blank to use the built-in snapshot’s average PD for the selected grade. This is a grade-level proxy, not borrower-feature scoring. Enter a specific PD if you already have one.</p></div>
+          <form class="single-account-form" id="singleAccountForm">
+            <label>Account label<input id="singleLabel" type="text" maxlength="120" value="New account" required /></label>
+            <label>Risk grade<input id="singleGrade" type="text" list="singleGradeOptions" value="D" maxlength="1" pattern="[A-Fa-f]" required /><datalist id="singleGradeOptions"><option value="A"></option><option value="B"></option><option value="C"></option><option value="D"></option><option value="E"></option><option value="F"></option></datalist></label>
+            <label>12-month PD (%) · optional<input id="singlePd" type="number" min="0" max="100" step="0.001" placeholder="Use grade mean" /></label>
+            <label>EAD / current balance<input id="singleEad" type="number" min="0" step="0.01" value="100000" required /></label>
+            <label>LGD (%)<input id="singleLgd" type="number" min="0" max="100" step="0.1" value="28" required /></label>
+            <label>EIR (%)<input id="singleEir" type="number" min="-99" max="200" step="0.1" value="12" required /></label>
+            <label>Remaining maturity (months)<input id="singleMaturity" type="number" min="1" max="600" step="1" value="120" required /></label>
+            <label>Current DPD<input id="singleDpd" type="number" min="0" max="36500" step="1" value="0" required /></label>
+            <label>Initial lifetime PD (%) · optional<input id="singleInitialPd" type="number" min="0" max="100" step="0.001" placeholder="Needed for 3.5× SICR check" /></label>
+            <label class="single-check"><input id="singleRestructured" type="checkbox" /> Restructured / forborne</label>
+            <button class="button button-primary" id="singleCalculateButton" type="submit">Calculate this account <span>→</span></button>
+          </form>
+          <div class="single-result" id="singleAccountResult" role="status" aria-live="polite" hidden></div>
         </section>
 
         <section class="kpi-grid" aria-label="Portfolio output summary">

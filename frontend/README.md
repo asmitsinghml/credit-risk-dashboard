@@ -2,6 +2,10 @@
 
 Credit Risk Studio is an educational workflow prototype for Asmit Singh's credit risk portfolio. The homepage keeps the original aggregate project snapshot. Use its “Open IFRS 9 ECL workspace” option to upload your own raw CSV (up to 100 MB); the separate workspace sends that file to the FastAPI service on Render for each analysis. The service does not retain uploaded files or account-level results after the response.
 
+## Single-account calculation
+
+Use the single-account panel when only one account is available. Enter its account label, EAD, LGD, EIR, maturity and DPD. Supply a 12-month PD or leave it blank to use the selected grade mean from the built-in portfolio snapshot. The calculator applies the same scenario weights, stage triggers, discounting and separate mortgage capital estimate. A grade mean is a proxy and does not score borrower features.
+
 ## Workflow
 
 1. Inspect a raw account-level CSV and confirm the historical default/non-default outcome column.

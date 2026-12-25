@@ -57,6 +57,86 @@ async function postFile(path, file, config = null) {
   return body;
 }
 
+function singlePercentInput(id) {
+  const raw = el(id).value.trim();
+  return raw === '' ? null : Number(raw) / 100;
+}
+
+el('singleAccountForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const button = el('singleCalculateButton');
+  const resultHost = el('singleAccountResult');
+  button.disabled = true;
+  button.textContent = 'Calculating…';
+  resultHost.hidden = false;
+  resultHost.className = 'single-result loading';
+  resultHost.textContent = 'Calculating stage, scenario-weighted ECL and capital for this account…';
+  const payload = {
+    account_label: el('singleLabel').value.trim(),
+    risk_grade: el('singleGrade').value.trim().toUpperCase(),
+    pd_12m: singlePercentInput('singlePd'),
+    ead: Number(el('singleEad').value),
+    lgd: Number(el('singleLgd').value) / 100,
+    eir: Number(el('singleEir').value) / 100,
+    maturity_months: Number(el('singleMaturity').value),
+    dpd: Number(el('singleDpd').value),
+    initial_lifetime_pd: singlePercentInput('singleInitialPd'),
+    restructured: el('singleRestructured').checked,
+    relative_sicr_threshold: 3.5,
+  };
+  try {
+    if (!API_BASE_URL) throw new Error('The modelling API address is not configured.');
+    const response = await fetch(`${API_BASE_URL}/api/v1/ifrs9/single-account`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(safeMessage(body, `The API returned ${response.status}.`));
+    renderSingleAccount(body);
+  } catch (error) {
+    resultHost.className = 'single-result error';
+    resultHost.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Calculate this account <span>→</span>';
+  }
+});
+
+function renderSingleAccount(result) {
+  const account = result.account;
+  const host = el('singleAccountResult');
+  host.hidden = false;
+  host.className = 'single-result';
+  host.replaceChildren();
+  const heading = document.createElement('div');
+  heading.className = 'single-result-heading';
+  const title = document.createElement('h3');
+  title.textContent = `${account.account_label} · ${account.stage}`;
+  const note = document.createElement('p');
+  note.textContent = `${account.stage_reason} · ${account.pd_source}. ${result.status}`;
+  heading.append(title, note);
+  const grid = document.createElement('div');
+  grid.className = 'single-result-grid';
+  const values = [
+    ['12-month PD', fmtPct(account.pd_12m)],
+    ['Lifetime PD', fmtPct(account.lifetime_pd)],
+    ['EAD', fmtNum(account.ead)],
+    ['LGD', fmtPct(account.lgd)],
+    ['ECL', fmtNum(account.ecl)],
+    ['Risk weight', fmtPct(account.risk_weight)],
+    ['RWA', fmtNum(account.rwa)],
+    ['Capital requirement', fmtNum(account.capital_requirement)],
+  ];
+  values.forEach(([label, value]) => {
+    const item = document.createElement('div');
+    const caption = document.createElement('span'); caption.textContent = label;
+    const metric = document.createElement('strong'); metric.textContent = value;
+    item.append(caption, metric); grid.append(item);
+  });
+  host.append(heading, grid);
+}
+
 function chooseFile(file) {
   if (!file) return;
   if (file.size > MAX_UPLOAD_BYTES) {
