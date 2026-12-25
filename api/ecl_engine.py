@@ -643,6 +643,15 @@ def analyse_portfolio(frame: pd.DataFrame, config: dict[str, Any]) -> dict[str, 
         "scenarios": scenario_summary,
         "grades": grade_summary,
         "validation_curve": calibration,
+        "top_accounts": [
+            {
+                "Account_ID": str(row.Account_ID), "Risk_Grade": str(row.Risk_Grade), "Stage": str(row.Stage),
+                "PD_12M": float(row.PD_12M), "Lifetime_PD": float(row.Lifetime_PD), "LGD": float(row.LGD),
+                "EAD": float(row.EAD), "ECL_12M": float(row.ECL_12M), "ECL": float(row.ECL),
+                "Risk_Weight": float(row.Risk_Weight), "RWA": float(row.RWA), "Capital_Requirement": float(row.Capital_Requirement),
+            }
+            for row in outputs.nlargest(12, "ECL").itertuples(index=False)
+        ],
         "warnings": list(dict.fromkeys(warnings)),
         "results": [
             {

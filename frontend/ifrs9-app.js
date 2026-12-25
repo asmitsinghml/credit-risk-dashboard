@@ -167,6 +167,18 @@ async function loadProjectTrainingData() {
     el('dataStatus').textContent = 'Original project training dataset is ready; one new account will be scored against it.';
     el('dataStatus').className = 'data-status success';
     badge.textContent = `${fmtInt(preview.rows)} rows ready`;
+
+    el('runState').textContent = 'PROJECT MODEL RUNNING';
+    el('resultSubtitle').textContent = 'Training and calculating from the original project portfolio…';
+    const analysisResponse = await fetch(`${API_BASE_URL}/api/v1/ifrs9/project-data/analyse`);
+    const analysis = await analysisResponse.json().catch(() => ({}));
+    if (!analysisResponse.ok) throw new Error(safeMessage(analysis, `The project model returned ${analysisResponse.status}.`));
+    latestAnalysis = analysis;
+    lastResults = [];
+    renderResults(analysis);
+    el('runState').textContent = 'PROJECT DATA LIVE';
+    el('resultSubtitle').textContent = `Original project portfolio · ${fmtInt(analysis.portfolio.accounts)} accounts modelled`;
+    el('dataStatus').textContent = 'Original project dataset modelled; all portfolio outputs below are populated. Upload and analyse a CSV to replace this view.';
   } catch (error) {
     badge.textContent = 'Project data unavailable';
     badge.classList.remove('privacy-badge');
@@ -197,7 +209,7 @@ function chooseFile(file) {
   el('previewButton').disabled = false;
   el('configPanel').hidden = true;
   el('downloadButton').disabled = true;
-  setStatus('File selected. Inspect its columns to begin.', 'success');
+  setStatus('CSV selected. The project results stay visible until this CSV is inspected and modelled.', 'success');
   el('runState').textContent = 'FILE SELECTED';
 }
 
@@ -401,7 +413,7 @@ function renderResults(result) {
   renderStageBars(result.stages);
   renderScenarios(result.scenarios || []);
   renderGrades(result.grades || []);
-  renderAccounts(lastResults);
+  renderAccounts(lastResults.length ? lastResults : (result.top_accounts || []));
   renderWarnings(result);
   el('downloadButton').disabled = !lastResults.length;
 }

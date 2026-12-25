@@ -305,6 +305,51 @@ def preview_project_data() -> dict[str, Any]:
     return preview
 
 
+PROJECT_ANALYSIS_CACHE: dict[str, Any] | None = None
+
+
+@app.get("/api/v1/ifrs9/project-data/analyse", tags=["IFRS 9 workflow"])
+def analyse_project_data() -> dict[str, Any]:
+    """Train and calculate the built-in portfolio once for the default dashboard view."""
+    global PROJECT_ANALYSIS_CACHE
+    if PROJECT_ANALYSIS_CACHE is not None:
+        return PROJECT_ANALYSIS_CACHE
+    frame = _model_training_frame()
+    config = AnalysisConfig(
+        target_column="Performance_Default",
+        feature_columns=MODEL_FEATURES,
+        id_column="id",
+        dpd_column="Days_Past_Due",
+        current_default_column="Current_Default",
+        ead_column="balance_time",
+        initial_pd_column="Initial_Lifetime_PD",
+        eir_column="interest_rate_time",
+        maturity_column="Remaining_Term_Months",
+        restructured_column="Restructured",
+        ltv_column="LTV_time",
+        default_lgd=0.28,
+        default_eir=0.12,
+        default_maturity_months=120,
+        target_horizon_months=12,
+        relative_sicr_threshold=3.5,
+        mortgage_lgd_alpha=0.75,
+        ltv_break_even=0.70,
+        capital_ratio=0.115,
+        asset_correlation=0.15,
+        confidence_level=0.999,
+        include_results=False,
+        include_last_account=False,
+    )
+    try:
+        result = analyse_portfolio(frame, config.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"Could not build the initial project portfolio results: {exc}") from exc
+    result["file_name"] = "Original project training portfolio"
+    result["data_preparation"] = ["Default dashboard results were trained and calculated from the bundled 65,968-row mortgage development dataset."]
+    PROJECT_ANALYSIS_CACHE = result
+    return result
+
+
 @app.post("/api/v1/ifrs9/project-data/score-account", tags=["IFRS 9 workflow"])
 def score_project_account(payload: ModelAccountRequest) -> dict[str, Any]:
     if payload.current_time < payload.origination_time:
