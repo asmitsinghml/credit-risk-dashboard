@@ -83,9 +83,9 @@ def closest_columns(frame: pd.DataFrame, aliases: tuple[str, ...], limit: int = 
     for column in frame.columns:
         name = _norm_name(column)
         score = max((SequenceMatcher(None, name, alias).ratio() for alias in alias_names), default=0.0)
-        if any(alias and (alias in name or name in alias) for alias in alias_names):
+        if any(len(alias) >= 5 and (alias in name or name in alias) for alias in alias_names):
             score = max(score, 0.82)
-        if score >= 0.52:
+        if score >= 0.68:
             ranked.append((score, str(column)))
     ranked.sort(key=lambda item: (-item[0], item[1].lower()))
     return [name for _, name in ranked[:limit]]
