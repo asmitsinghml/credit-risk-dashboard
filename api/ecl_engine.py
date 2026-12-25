@@ -150,7 +150,7 @@ def _bool_values(series: pd.Series) -> np.ndarray:
 
 def _rating_score(series: pd.Series) -> np.ndarray:
     numeric = pd.to_numeric(series, errors="coerce")
-    result = numeric.to_numpy(dtype=float)
+    result = numeric.to_numpy(dtype=float, copy=True)
     grade_map = {letter: float(index) for index, letter in enumerate("ABCDEFG", 1)}
     grades = series.astype("string").str.strip().str.upper().map(grade_map)
     missing = ~np.isfinite(result)
@@ -321,7 +321,7 @@ def analyse_portfolio(frame: pd.DataFrame, config: dict[str, Any]) -> dict[str, 
         if lgd_note:
             warnings.append(lgd_note)
     elif ltv_col and ltv_col in frame:
-        ltv_raw = pd.to_numeric(frame[ltv_col], errors="coerce").to_numpy(dtype=float)
+        ltv_raw = pd.to_numeric(frame[ltv_col], errors="coerce").to_numpy(dtype=float, copy=True)
         valid_ltv = np.isfinite(ltv_raw) & (ltv_raw >= 0)
         if valid_ltv.any() and np.nanpercentile(ltv_raw[valid_ltv], 95) > 1 and np.nanpercentile(ltv_raw[valid_ltv], 95) <= 100:
             ltv_raw[valid_ltv] /= 100.0
@@ -336,7 +336,7 @@ def analyse_portfolio(frame: pd.DataFrame, config: dict[str, Any]) -> dict[str, 
 
     ead_col = config.get("ead_column")
     if ead_col and ead_col in frame:
-        ead = pd.to_numeric(frame[ead_col], errors="coerce").to_numpy(dtype=float)
+        ead = pd.to_numeric(frame[ead_col], errors="coerce").to_numpy(dtype=float, copy=True)
         missing_ead = ~np.isfinite(ead) | (ead < 0)
         ead[missing_ead] = 1.0
         if missing_ead.any():
@@ -379,7 +379,7 @@ def analyse_portfolio(frame: pd.DataFrame, config: dict[str, Any]) -> dict[str, 
     maturity_col = config.get("maturity_column")
     default_months = max(1.0, float(config.get("default_maturity_months", 120)))
     if maturity_col and maturity_col in frame:
-        months = pd.to_numeric(frame[maturity_col], errors="coerce").to_numpy(dtype=float)
+        months = pd.to_numeric(frame[maturity_col], errors="coerce").to_numpy(dtype=float, copy=True)
         invalid = ~np.isfinite(months) | (months <= 0)
         months[invalid] = default_months
         maturity_basis = f"Remaining term from '{maturity_col}'"
