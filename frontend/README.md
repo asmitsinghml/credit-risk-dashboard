@@ -1,6 +1,6 @@
 # IFRS 9 Credit Risk Studio
 
-Credit Risk Studio is an educational workflow prototype for Asmit Singh's credit risk portfolio. The static Vercel frontend uploads CSV data to the FastAPI service on Render for each analysis. The service does not retain uploaded files or account-level results after the response.
+Credit Risk Studio is an educational workflow prototype for Asmit Singh's credit risk portfolio. The homepage keeps the original aggregate project snapshot. Use its “Open IFRS 9 ECL workspace” option to upload your own raw CSV (up to 100 MB); the separate workspace sends that file to the FastAPI service on Render for each analysis. The service does not retain uploaded files or account-level results after the response.
 
 ## Workflow
 
@@ -29,4 +29,4 @@ If a component is missing, the dashboard shows the fallback it used. Defaults in
 
 ## Deploy
 
-Deploy `frontend/` as the Vercel root directory with no build command. The API is deployed from `api/main.py` using `api/requirements.txt` and the repository's `render.yaml`. Set `window.CREDIT_RISK_API_BASE` in `api-config.js` to the deployed Render origin.
+Deploy `frontend/` as the Vercel root directory with no build command. `index.html` is the portfolio snapshot; `ifrs9.html` is the separate upload and modelling workspace. The API is deployed from `api/main.py` using `api/requirements.txt` and the repository's `render.yaml`. Set `window.CREDIT_RISK_API_BASE` in `api-config.js` to the deployed Render origin.

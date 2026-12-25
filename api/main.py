@@ -19,7 +19,32 @@ from api.ecl_engine import MAX_ROWS, analyse_portfolio, preview_frame
 
 
 SERVICE_NAME = "Asmit Singh | IFRS 9 Credit Risk Studio API"
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+
+GRADE_SUMMARY = [
+    {"grade": "A", "observations": 196, "moc_adjusted_pd": 0.00007083349711679757, "risk_weight": 0.02543760714832657},
+    {"grade": "B", "observations": 247, "moc_adjusted_pd": 0.0006846366941015053, "risk_weight": 0.11798859741565346},
+    {"grade": "C", "observations": 7011, "moc_adjusted_pd": 0.0030561554369098777, "risk_weight": 0.3034172590885147},
+    {"grade": "D", "observations": 42445, "moc_adjusted_pd": 0.010651160672216674, "risk_weight": 0.6277369655053404},
+    {"grade": "E", "observations": 16019, "moc_adjusted_pd": 0.03166987475367003, "risk_weight": 1.105372505468004},
+    {"grade": "F", "observations": 50, "moc_adjusted_pd": 0.10248655585025512, "risk_weight": 1.802885271982163},
+]
+
+SNAPSHOT_SUMMARY = {
+    "observations": 65968,
+    "total_ead_units": 65968.0,
+    "mean_moc_adjusted_pd": 0.014948797304766597,
+    "total_expected_loss_units": 276.119832968236,
+    "average_risk_weight": 0.7064453869694026,
+    "total_rwa_units": 46602.78928759755,
+    "capital_ratio": 0.115,
+    "total_capital_requirement_units": 5359.32076807372,
+    "working_lgd": 0.28,
+    "asset_correlation": 0.15,
+    "confidence_level": 0.999,
+    "ead_basis": "1 unit per observation",
+    "grades": GRADE_SUMMARY,
+}
 
 
 class ECLBaselineRequest(BaseModel):
@@ -95,7 +120,7 @@ async def _read_upload(file: UploadFile) -> pd.DataFrame:
         raise HTTPException(status_code=415, detail="Please upload a CSV file.")
     raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="CSV must be 50 MB or smaller for this prototype.")
+        raise HTTPException(status_code=413, detail="CSV must be 100 MB or smaller for this prototype.")
     if not raw.strip():
         raise HTTPException(status_code=400, detail="The uploaded CSV is empty.")
     last_error: Exception | None = None
@@ -132,10 +157,14 @@ def health() -> dict[str, Any]:
 @app.get("/api/v1/dashboard/summary", tags=["dashboard"])
 def dashboard_summary() -> dict[str, Any]:
     return {
-        "workspace": "IFRS 9 Credit Risk Studio",
-        "workflow": ["Upload and map data", "Train and validate PD", "Apply SICR staging", "Calculate discounted scenario ECL", "Estimate Basel mortgage capital"],
+        "workspace": "Credit Risk Studio",
+        "snapshot_type": "aggregate_development_summary",
+        "summary": SNAPSHOT_SUMMARY,
+        "workflow": ["Review the built-in portfolio snapshot", "Upload and map your own raw data", "Train and validate PD", "Apply SICR staging", "Calculate discounted scenario ECL", "Estimate Basel mortgage capital"],
         "upload_persistence": False,
-        "status": "Upload a portfolio CSV to create a dataset-specific result.",
+        "model_status": "prototype",
+        "limitations": ["EAD is one unit per observation in this snapshot.", "The built-in summary is an aggregate model snapshot and is not a complete IFRS 9 ECL result."],
+        "status": "The original aggregate portfolio snapshot is available; upload a CSV to create a dataset-specific result.",
     }
 
 

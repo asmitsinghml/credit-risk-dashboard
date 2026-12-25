@@ -1,427 +1,360 @@
+const initialData = {
+  observations: 65968,
+  totalEad: 65968,
+  meanPd: 0.014948797304766597,
+  expectedLoss: 276.119832968236,
+  averageRiskWeight: 0.7064453869694026,
+  lgd: 0.28,
+  grades: [
+    { grade: 'A', count: 196, pd: 0.00007083349711679757, riskWeight: 0.02543760714832657 },
+    { grade: 'B', count: 247, pd: 0.0006846366941015053, riskWeight: 0.11798859741565346 },
+    { grade: 'C', count: 7011, pd: 0.0030561554369098777, riskWeight: 0.3034172590885147 },
+    { grade: 'D', count: 42445, pd: 0.010651160672216674, riskWeight: 0.6277369655053404 },
+    { grade: 'E', count: 16019, pd: 0.03166987475367003, riskWeight: 1.105372505468004 },
+    { grade: 'F', count: 50, pd: 0.10248655585025512, riskWeight: 1.802885271982163 }
+  ]
+};
+
+const SNAPSHOT_STATUS = 'Showing the project’s aggregate model snapshot. No account-level records are included.';
+const fmtInt = n => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(n);
+const fmtPct = n => Number.isFinite(n) ? `${(100 * n).toFixed(2)}%` : '—';
+const fmtNum = n => Number.isFinite(n)
+  ? new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+  : '—';
 const el = id => document.getElementById(id);
 const API_BASE_URL = String(window.CREDIT_RISK_API_BASE || '').replace(/\/$/, '');
-const fmtInt = value => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(value) || 0);
-const fmtNum = value => Number.isFinite(Number(value))
-  ? new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value))
-  : '—';
-const fmtPct = value => Number.isFinite(Number(value)) ? `${(Number(value) * 100).toFixed(2)}%` : '—';
 
-let selectedFile = null;
-let lastResults = [];
-let latestAnalysis = null;
+function render(data, sourceLabel, isCustom = false) {
+  el('observations').textContent = fmtInt(data.observations);
+  el('meanPd').textContent = fmtPct(data.meanPd);
+  el('expectedLoss').textContent = fmtNum(data.expectedLoss);
+  el('riskWeight').textContent = fmtPct(data.averageRiskWeight);
+  el('lgd').textContent = fmtPct(data.lgd);
 
-const mappings = [
-  { key: 'target_column', label: 'Historical default outcome', hint: 'Required. 0/1, good/bad or performing/defaulted labels.', required: true, detected: 'target' },
-  { key: 'id_column', label: 'Loan or account ID', hint: 'Optional. Used only to label account outputs.', detected: 'id' },
-  { key: 'date_column', label: 'Observation date', hint: 'Optional. Enables an out-of-time validation split.', detected: 'date' },
-  { key: 'dpd_column', label: 'Current days past due', hint: '30+ DPD triggers Stage 2; 90+ DPD triggers Stage 3.', detected: 'dpd' },
-  { key: 'current_default_column', label: 'Current default / credit-impaired flag', hint: 'Optional. A current default flag triggers Stage 3.', detected: 'current_default' },
-  { key: 'ead_column', label: 'EAD or current loan balance', hint: 'Optional, but needed for currency-valued ECL and capital.', detected: 'ead' },
-  { key: 'limit_column', label: 'Credit limit (revolving loans)', hint: 'Optional. Combine with drawn balance and a CCF for revolving EAD.', detected: 'limit' },
-  { key: 'ccf_column', label: 'Credit conversion factor (CCF)', hint: 'Optional. Used with a credit limit to estimate undrawn exposure.', detected: 'ccf' },
-  { key: 'lgd_column', label: 'LGD estimate', hint: 'Optional. If missing, a configured assumption or LTV proxy is used.', detected: 'lgd' },
-  { key: 'recovery_pv_column', label: 'Present-value recoveries', hint: 'Optional. With EAD at default, derives LGD = 1 − PV recoveries / default EAD.', detected: 'recovery_pv' },
-  { key: 'ead_at_default_column', label: 'EAD at default', hint: 'Optional. Used with present-value recoveries to derive realised LGD.', detected: 'ead_at_default' },
-  { key: 'initial_pd_column', label: 'Initial lifetime PD at origination', hint: 'Optional. Required to calculate the workbook’s 3.5× relative SICR trigger.', detected: 'initial_pd' },
-  { key: 'eir_column', label: 'Effective interest rate (EIR)', hint: 'Optional. Used to discount expected losses.', detected: 'eir' },
-  { key: 'maturity_column', label: 'Remaining term in months', hint: 'Optional. Missing values use the maturity assumption below.', detected: 'maturity' },
-  { key: 'smm_column', label: 'Monthly prepayment rate (SMM)', hint: 'Optional. Used to reduce projected EAD for mortgage prepayments.', detected: 'smm' },
-  { key: 'low_credit_risk_column', label: 'Low credit-risk flag', hint: 'Optional. Suppresses PD/rating SICR where marked low risk.', detected: 'low_credit_risk' },
-  { key: 'restructured_column', label: 'Restructured / forborne flag', hint: 'Optional. Mapped restructured loans trigger Stage 2.', detected: 'restructured' },
-  { key: 'initial_rating_column', label: 'Rating at origination', hint: 'Optional. Used with current rating for a 2-notch downgrade trigger.', detected: 'initial_rating' },
-  { key: 'current_rating_column', label: 'Current rating', hint: 'Optional. Numeric ratings or A–G grades are supported.', detected: 'current_rating' },
-  { key: 'ltv_column', label: 'Loan-to-value (LTV)', hint: 'Used as a mortgage LGD proxy only when LGD is not mapped.', detected: 'ltv' },
-];
+  const status = el('dataStatus');
+  status.textContent = sourceLabel;
+  status.classList.remove('error');
 
-function setStatus(message, kind = '') {
-  const node = el('dataStatus');
-  node.textContent = message;
-  node.className = `data-status ${kind}`.trim();
-}
+  const resetBtn = el('resetSnapshot');
+  if (resetBtn) resetBtn.hidden = !isCustom;
 
-function safeMessage(body, fallback) {
-  if (typeof body?.detail === 'string') return body.detail;
-  if (Array.isArray(body?.detail)) return body.detail.map(item => item.msg || JSON.stringify(item)).join('; ');
-  return fallback;
-}
+  const maxCount = Math.max(...data.grades.map(g => g.count), 1);
+  const list = el('gradeList');
+  const table = el('gradeTable');
+  list.replaceChildren();
+  table.replaceChildren();
 
-async function postFile(path, file, config = null) {
-  if (!API_BASE_URL) throw new Error('The modelling API address is not configured.');
-  const form = new FormData();
-  form.append('file', file);
-  if (config) form.append('config', JSON.stringify(config));
-  const response = await fetch(`${API_BASE_URL}${path}`, { method: 'POST', body: form });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(safeMessage(body, `The API returned ${response.status}.`));
-  return body;
-}
-
-function chooseFile(file) {
-  if (!file) return;
-  selectedFile = file;
-  latestAnalysis = null;
-  lastResults = [];
-  el('fileName').textContent = file.name;
-  el('fileDetails').textContent = `${fmtNum(file.size / 1024 / 1024)} MB · CSV is inspected first, then sent to the model only when you run the analysis.`;
-  el('previewButton').disabled = false;
-  el('configPanel').hidden = true;
-  el('downloadButton').disabled = true;
-  setStatus('File selected. Inspect its columns to begin.', 'success');
-  el('runState').textContent = 'FILE SELECTED';
-}
-
-el('csvFile').addEventListener('change', event => chooseFile(event.target.files?.[0]));
-
-const dropZone = el('dropZone');
-['dragenter', 'dragover'].forEach(type => dropZone.addEventListener(type, event => {
-  event.preventDefault();
-  dropZone.classList.add('dragging');
-}));
-['dragleave', 'drop'].forEach(type => dropZone.addEventListener(type, event => {
-  event.preventDefault();
-  dropZone.classList.remove('dragging');
-}));
-dropZone.addEventListener('drop', event => chooseFile(event.dataTransfer.files?.[0]));
-
-function buildSelect({ id, label, hint, columns, selected = '', required = false, allowNone = true }) {
-  const wrapper = document.createElement('label');
-  wrapper.className = 'mapping-field';
-  const heading = document.createElement('span');
-  heading.textContent = required ? `${label} *` : label;
-  const select = document.createElement('select');
-  select.id = id;
-  select.setAttribute('aria-label', label);
-  if (allowNone) {
-    const none = document.createElement('option');
-    none.value = '';
-    none.textContent = required ? 'Select outcome column…' : 'Not mapped';
-    select.append(none);
-  }
-  columns.forEach(column => {
-    const option = document.createElement('option');
-    option.value = column.name;
-    option.textContent = `${column.name} · ${column.kind}`;
-    select.append(option);
-  });
-  select.value = selected || '';
-  const detail = document.createElement('small');
-  detail.textContent = hint;
-  wrapper.append(heading, select, detail);
-  return wrapper;
-}
-
-function showMapping(preview) {
-  const grid = el('mappingGrid');
-  grid.replaceChildren();
-  const columns = preview.columns || [];
-  const byName = new Map(columns.map(column => [column.name, column]));
-  mappings.forEach(mapping => {
-    const selected = byName.has(preview.detected?.[mapping.detected]) ? preview.detected[mapping.detected] : '';
-    grid.append(buildSelect({
-      id: `map-${mapping.key}`,
-      label: mapping.label,
-      hint: mapping.hint,
-      columns,
-      selected,
-      required: Boolean(mapping.required),
-    }));
-  });
-  const featureWrap = document.createElement('label');
-  featureWrap.className = 'mapping-field feature-field';
-  const featureLabel = document.createElement('span');
-  featureLabel.textContent = 'Model features (auto-selected; adjust if needed)';
-  const featureSelect = document.createElement('select');
-  featureSelect.id = 'map-features';
-  featureSelect.multiple = true;
-  featureSelect.size = Math.min(7, Math.max(4, preview.suggested_features?.length || 4));
-  (preview.suggested_features || []).forEach(name => {
-    const column = byName.get(name);
-    const option = document.createElement('option');
-    option.value = name;
-    option.textContent = `${name} · ${column?.kind || 'feature'}`;
-    option.selected = true;
-    featureSelect.append(option);
-  });
-  const featureHint = document.createElement('small');
-  featureHint.textContent = `Outcome, ID, date, PD, DPD, balance and loss fields are excluded automatically. Up to ${preview.feature_limit || 80} features.`;
-  featureWrap.append(featureLabel, featureSelect, featureHint);
-  grid.append(featureWrap);
-  el('dataShape').textContent = `${fmtInt(preview.rows)} rows · ${fmtInt(columns.length)} columns`;
-  el('configPanel').hidden = false;
-  const target = el('map-target_column');
-  if (target.value) {
-    el('configStatus').textContent = `Outcome detected: ${target.value}. Review any mapped balance, DPD, initial PD, EIR and maturity fields.`;
-  } else {
-    el('configStatus').textContent = 'No default outcome was recognised automatically. Select the historical default/non-default label to train the PD scorecard.';
-  }
-  document.querySelectorAll('.mapping-field select').forEach(select => select.addEventListener('change', () => {
-    el('configStatus').textContent = 'Mappings updated. Selected feature fields and assumptions will be used for this run.';
-  }));
-}
-
-el('previewButton').addEventListener('click', async () => {
-  if (!selectedFile) return;
-  const button = el('previewButton');
-  button.disabled = true;
-  button.textContent = 'Inspecting…';
-  setStatus('Checking CSV headers, row count and column types…');
-  try {
-    const preview = await postFile('/api/v1/ifrs9/preview', selectedFile);
-    showMapping(preview);
-    setStatus(`${fmtInt(preview.rows)} rows inspected. Confirm the outcome mapping and run the model.`, 'success');
-    el('configPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  } catch (error) {
-    setStatus(error.message, 'error');
-  } finally {
-    button.disabled = !selectedFile;
-    button.innerHTML = 'Inspect dataset <span>→</span>';
-  }
-});
-
-function selectedFeatures() {
-  return [...(el('map-features')?.selectedOptions || [])].map(option => option.value);
-}
-
-function buildConfig() {
-  const config = {};
-  mappings.forEach(mapping => {
-    const selected = el(`map-${mapping.key}`)?.value || '';
-    if (selected) config[mapping.key] = selected;
-  });
-  config.feature_columns = selectedFeatures();
-  config.default_lgd = Number(el('defaultLgd').value) / 100;
-  config.default_eir = Number(el('defaultEir').value) / 100;
-  config.default_maturity_months = Number(el('defaultMaturity').value);
-  config.target_horizon_months = Number(el('targetHorizon').value);
-  config.default_smm = Number(el('defaultSmm').value) / 100;
-  config.relative_sicr_threshold = Number(el('sicrThreshold').value);
-  config.capital_ratio = Number(el('capitalRatio').value) / 100;
-  config.asset_correlation = Number(el('assetCorrelation').value);
-  config.scenario_weights = {
-    Upside: Number(el('weightUpside').value) / 100,
-    Base: Number(el('weightBase').value) / 100,
-    Downside: Number(el('weightDownside').value) / 100,
-  };
-  config.pd_scenario_multipliers = { Upside: 0.8, Base: 1.0, Downside: 1.3 };
-  config.lgd_scenario_multipliers = { Upside: 0.9, Base: 1.0, Downside: 1.1 };
-  return config;
-}
-
-el('runButton').addEventListener('click', async () => {
-  if (!selectedFile) return;
-  const config = buildConfig();
-  if (!config.target_column) {
-    el('configStatus').textContent = 'Choose the historical default outcome column first.';
-    el('map-target_column').focus();
-    return;
-  }
-  if (!config.feature_columns.length) {
-    el('configStatus').textContent = 'Select at least one eligible borrower or loan attribute for the scorecard.';
-    el('map-features').focus();
-    return;
-  }
-  const button = el('runButton');
-  button.disabled = true;
-  button.textContent = 'Training and calculating…';
-  el('runState').textContent = 'MODEL RUNNING';
-  setStatus('Training the PD scorecard, checking validation metrics, assigning stages and calculating ECL…');
-  try {
-    const result = await postFile('/api/v1/ifrs9/analyse', selectedFile, config);
-    latestAnalysis = result;
-    lastResults = result.results || [];
-    renderResults(result);
-    setStatus(`Analysis complete: ${fmtInt(result.portfolio.accounts)} accounts scored. Outputs are ready for review.`, 'success');
-    el('runState').textContent = 'MODEL TRAINED';
-    el('resultSubtitle').textContent = `${result.file_name || 'Portfolio'} · ${fmtInt(result.portfolio.accounts)} accounts`;
-    document.querySelector('.section-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (error) {
-    setStatus(error.message, 'error');
-    el('runState').textContent = 'RUN NEEDS REVIEW';
-  } finally {
-    button.disabled = false;
-    button.innerHTML = 'Train model &amp; calculate ECL <span>→</span>';
-  }
-});
-
-function renderResults(result) {
-  const portfolio = result.portfolio;
-  const metrics = result.model.metrics;
-  el('kpiAccounts').textContent = fmtInt(portfolio.accounts);
-  el('kpiDefaultRate').textContent = `Observed default rate ${fmtPct(portfolio.default_rate)}`;
-  el('kpiPd').textContent = fmtPct(portfolio.mean_pd_12m);
-  el('kpiEcl').textContent = fmtNum(portfolio.total_ecl);
-  el('kpiEclBasis').textContent = `EAD basis: ${portfolio.ead_basis}`;
-  el('kpiCapital').textContent = fmtNum(portfolio.total_capital_requirement);
-  el('capitalEad').textContent = fmtNum(portfolio.total_ead);
-  el('capitalRwa').textContent = fmtNum(portfolio.total_rwa);
-  el('capitalNeed').textContent = fmtNum(portfolio.total_capital_requirement);
-  el('stageCountBadge').textContent = `${fmtInt(portfolio.accounts)} accounts`;
-  el('aucBadge').textContent = `AUC ${metrics.roc_auc == null ? '—' : Number(metrics.roc_auc).toFixed(3)}`;
-  el('modelStateBadge').textContent = result.model.name;
-  el('outputCaption').textContent = `${result.model.feature_count} model features · ${metrics.validation_method} · only calculated output fields are shown.`;
-  renderStageChart(result.stages);
-  renderCalibration(result.validation_curve || []);
-  renderStageBars(result.stages);
-  renderScenarios(result.scenarios || []);
-  renderGrades(result.grades || []);
-  renderAccounts(lastResults);
-  renderWarnings(result);
-  el('downloadButton').disabled = !lastResults.length;
-}
-
-function renderStageChart(stages) {
-  const host = el('stageChart');
-  host.className = 'stage-chart';
-  const colors = ['#4c83ec', '#e6ad4a', '#e47370'];
-  const circumference = 2 * Math.PI * 43;
-  const total = Math.max(1, stages.reduce((sum, item) => sum + item.accounts, 0));
-  let offset = 0;
-  const circles = stages.map((stage, index) => {
-    const length = circumference * stage.accounts / total;
-    const circle = `<circle class="stage${index + 1}-arc" cx="50" cy="50" r="43" stroke="${colors[index]}" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" />`;
-    offset += length;
-    return circle;
-  }).join('');
-  host.innerHTML = `<svg class="stage-donut" viewBox="0 0 100 100" role="img" aria-label="Stage distribution"><circle class="donut-bg" cx="50" cy="50" r="43"/>${circles}<text class="donut-center" x="50" y="48">${fmtInt(total)}</text><text class="donut-caption" x="50" y="61">ACCOUNTS</text></svg>`;
-  el('stageLegend').replaceChildren();
-  stages.forEach((stage, index) => {
-    const item = document.createElement('span');
-    const dot = document.createElement('i');
-    dot.className = `stage-dot s${index + 1}`;
-    const label = document.createTextNode(`${stage.stage} · ${fmtInt(stage.accounts)} (${fmtPct(stage.share)})`);
-    item.append(dot, label);
-    el('stageLegend').append(item);
-  });
-  const sicr = latestAnalysis.sicr;
-  const triggerText = Object.entries(sicr.trigger_counts || {}).map(([name, count]) => `${name}: ${fmtInt(count)}`).join(' · ');
-  el('sicrSummary').textContent = `PD-based SICR: ${sicr.pd_based_sicr_available ? `${sicr.relative_lifetime_pd_threshold}× lifetime PD ratio active` : 'not available without initial lifetime PD'} · ${triggerText || 'no mapped triggers'}`;
-}
-
-function renderCalibration(points) {
-  const host = el('calibrationChart');
-  if (!points.length) {
-    host.className = 'calibration-chart empty-chart';
-    host.textContent = 'No validation groups available.';
-    return;
-  }
-  host.className = 'calibration-chart';
-  const w = 520, h = 150, left = 30, right = 10, top = 10, bottom = 24;
-  const x = index => left + (points.length <= 1 ? 0 : index * (w - left - right) / (points.length - 1));
-  const y = value => top + (1 - Math.max(0, Math.min(1, value))) * (h - top - bottom);
-  const predicted = points.map((point, index) => `${x(index)},${y(point.mean_pd)}`).join(' ');
-  const observed = points.map((point, index) => `${x(index)},${y(point.observed_default_rate)}`).join(' ');
-  const grid = [0, .5, 1].map(value => `<line class="grid" x1="${left}" x2="${w - right}" y1="${y(value)}" y2="${y(value)}"/><text x="0" y="${y(value) + 3}">${(value * 100).toFixed(0)}%</text>`).join('');
-  const circles = points.map((point, index) => `<circle class="pred-point" cx="${x(index)}" cy="${y(point.mean_pd)}" r="2.4"/><circle class="obs-point" cx="${x(index)}" cy="${y(point.observed_default_rate)}" r="2.4"/>`).join('');
-  host.innerHTML = `<svg class="calibration-svg" viewBox="0 0 ${w} ${h}" role="img" aria-label="Predicted and observed default rate by risk decile">${grid}<line class="axis" x1="${left}" x2="${w - right}" y1="${h - bottom}" y2="${h - bottom}"/><polyline class="pred-line" points="${predicted}"/><polyline class="obs-line" points="${observed}"/>${circles}<text x="${left}" y="${h - 6}">Lower predicted risk</text><text x="${w - 126}" y="${h - 6}">Higher predicted risk</text></svg>`;
-  host.querySelectorAll('.pred-point').forEach(node => node.classList.add('predicted'));
-}
-
-function renderStageBars(stages) {
-  const host = el('eclStageBars');
-  host.className = 'horizontal-bars';
-  host.replaceChildren();
-  const max = Math.max(...stages.map(item => item.ecl), 1);
-  stages.forEach(stage => {
+  data.grades.forEach(item => {
     const row = document.createElement('div');
-    row.className = 'bar-item';
-    const label = document.createElement('span'); label.textContent = stage.stage;
-    const track = document.createElement('div'); track.className = 'bar-track';
-    const fill = document.createElement('div'); fill.className = 'bar-fill'; fill.style.width = `${Math.max(stage.ecl > 0 ? 1 : 0, stage.ecl / max * 100)}%`;
+    row.className = 'grade-row';
+
+    const badge = document.createElement('span');
+    badge.className = `grade-letter grade-${item.grade.toLowerCase()}`;
+    badge.textContent = item.grade;
+
+    const track = document.createElement('div');
+    track.className = 'bar-track';
+    track.title = `${fmtInt(item.count)} observations`;
+
+    const fill = document.createElement('div');
+    fill.className = 'bar-fill';
+    fill.style.width = `${Math.max(2, (item.count / maxCount) * 100)}%`;
     track.append(fill);
-    const value = document.createElement('b'); value.textContent = fmtNum(stage.ecl);
-    row.append(label, track, value); host.append(row);
+
+    const pdSpan = document.createElement('span');
+    pdSpan.className = 'grade-pd';
+    pdSpan.textContent = fmtPct(item.pd);
+
+    row.append(badge, track, pdSpan);
+    list.append(row);
+
+    const tr = document.createElement('tr');
+    const gradeTd = document.createElement('td');
+    gradeTd.className = 'grade-cell';
+    gradeTd.textContent = item.grade === 'NR' ? 'Unrated' : item.grade;
+
+    const countTd = document.createElement('td');
+    countTd.textContent = fmtInt(item.count);
+
+    const pdTd = document.createElement('td');
+    pdTd.textContent = fmtPct(item.pd);
+
+    const rwTd = document.createElement('td');
+    rwTd.textContent = fmtPct(item.riskWeight);
+
+    tr.append(gradeTd, countTd, pdTd, rwTd);
+    table.append(tr);
   });
 }
 
-function renderScenarios(scenarios) {
-  const body = el('scenarioTable'); body.replaceChildren();
-  scenarios.forEach(item => {
-    const row = document.createElement('tr');
-    [item.scenario, fmtPct(item.weight), `${Number(item.pd_multiplier).toFixed(2)}×`, `${Number(item.lgd_multiplier).toFixed(2)}×`, fmtNum(item.ecl)].forEach(value => {
-      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
-    });
-    body.append(row);
-  });
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') {
+        field += '"';
+        i++;
+      } else if (c === '"') {
+        quoted = false;
+      } else {
+        field += c;
+      }
+    } else if (c === '"') {
+      quoted = true;
+    } else if (c === ',') {
+      row.push(field);
+      field = '';
+    } else if (c === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (c !== '\r') {
+      field += c;
+    }
+  }
+  if (field.length || row.length) {
+    row.push(field);
+    rows.push(row);
+  }
+  if (rows.length < 2) {
+    throw new Error('CSV must include a header row and at least one data row.');
+  }
+  const headers = rows.shift().map(h => h.trim().replace(/^\uFEFF/, ''));
+  const dataRows = rows
+    .filter(r => r.some(v => v.trim() !== ''))
+    .map(values => Object.fromEntries(headers.map((h, i) => [h, (values[i] ?? '').trim()])));
+  if (!dataRows.length) {
+    throw new Error('CSV does not contain any non-empty data rows.');
+  }
+  return dataRows;
 }
 
-function renderGrades(grades) {
-  const body = el('gradeTable'); body.replaceChildren();
-  grades.forEach(item => {
-    const row = document.createElement('tr');
-    [item.grade, fmtInt(item.accounts), fmtPct(item.mean_pd), fmtNum(item.ead), fmtNum(item.ecl)].forEach(value => {
-      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
-    });
-    body.append(row);
-  });
+function number(row, key) {
+  const raw = String(row[key] ?? '').trim().replace(/,/g, '');
+  if (!raw) return NaN;
+  const val = Number(raw);
+  return Number.isFinite(val) ? val : NaN;
 }
 
-function renderAccounts(rows) {
-  const body = el('accountTable'); body.replaceChildren();
-  [...rows].sort((a, b) => b.ECL - a.ECL).slice(0, 12).forEach(item => {
-    const row = document.createElement('tr');
-    [item.Account_ID, item.Risk_Grade, item.Stage, fmtPct(item.PD_12M), fmtPct(item.LGD), fmtNum(item.EAD), fmtNum(item.ECL), fmtNum(item.RWA)].forEach(value => {
-      const cell = document.createElement('td'); cell.textContent = value; row.append(cell);
-    });
-    body.append(row);
-  });
+function summarize(rows) {
+  const pdKey = ['MoC_Adjusted_PD', 'Final_PD', 'Logistic_PD'].find(k => k in rows[0]);
+  if (!pdKey) {
+    throw new Error('No PD column found. Expected MoC_Adjusted_PD, Final_PD, or Logistic_PD.');
+  }
+  const gradeKey = 'Rating_Grade' in rows[0] ? 'Rating_Grade' : null;
+  const lgdKey = 'LGD' in rows[0] ? 'LGD' : null;
+  const eadKey = 'EAD' in rows[0] ? 'EAD' : null;
+  const rwKey = 'Risk_Weight' in rows[0] ? 'Risk_Weight' : null;
+  const lossKey = 'Expected_Loss' in rows[0] ? 'Expected_Loss' : null;
+
+  const valid = rows
+    .map(r => ({ r, pd: number(r, pdKey) }))
+    .filter(x => Number.isFinite(x.pd) && x.pd >= 0 && x.pd <= 1);
+  if (!valid.length) {
+    throw new Error('CSV contains no valid PD values between 0 and 1.');
+  }
+
+  let pdSum = 0;
+  let lossSum = 0;
+  let rwWeightedSum = 0;
+  let rwEadSum = 0;
+  let lgdSum = 0;
+  let eadSum = 0;
+  let unratedCount = 0;
+  const groups = new Map();
+
+  for (const { r, pd } of valid) {
+    const rawLgd = lgdKey ? number(r, lgdKey) : initialData.lgd;
+    const lgd = Number.isFinite(rawLgd) && rawLgd >= 0 ? rawLgd : initialData.lgd;
+
+    const rawEad = eadKey ? number(r, eadKey) : 1;
+    const ead = Number.isFinite(rawEad) && rawEad >= 0 ? rawEad : 1;
+
+    const rw = rwKey ? number(r, rwKey) : NaN;
+    const rawLoss = lossKey ? number(r, lossKey) : NaN;
+    const loss = Number.isFinite(rawLoss) ? rawLoss : pd * lgd * ead;
+
+    pdSum += pd;
+    lossSum += Number.isFinite(loss) ? loss : 0;
+    lgdSum += lgd;
+    eadSum += ead;
+
+    if (Number.isFinite(rw)) {
+      rwWeightedSum += rw * ead;
+      rwEadSum += ead;
+    }
+
+    const rawGrade = gradeKey ? r[gradeKey].trim().toUpperCase() : '';
+    const grade = /^[A-G]$/.test(rawGrade) ? rawGrade : 'NR';
+    if (grade === 'NR') unratedCount++;
+
+    if (!groups.has(grade)) {
+      groups.set(grade, { grade, count: 0, pd: 0, rwWeighted: 0, rwEad: 0 });
+    }
+    const g = groups.get(grade);
+    g.count++;
+    g.pd += pd;
+    if (Number.isFinite(rw)) {
+      g.rwWeighted += rw * ead;
+      g.rwEad += ead;
+    }
+  }
+
+  const gradeRank = grade => (grade === 'NR' ? 'Z' : grade);
+  const grades = [...groups.values()]
+    .sort((a, b) => gradeRank(a.grade).localeCompare(gradeRank(b.grade)))
+    .map(g => ({
+      grade: g.grade,
+      count: g.count,
+      pd: g.pd / g.count,
+      riskWeight: g.rwEad > 0 ? g.rwWeighted / g.rwEad : null
+    }));
+
+  return {
+    observations: valid.length,
+    totalEad: eadSum,
+    hasEad: Boolean(eadKey),
+    unratedCount,
+    meanPd: pdSum / valid.length,
+    expectedLoss: lossSum,
+    averageRiskWeight: rwEadSum > 0 ? rwWeightedSum / rwEadSum : null,
+    lgd: lgdSum / valid.length,
+    grades
+  };
 }
 
-function renderWarnings(result) {
-  const list = el('warningList'); list.replaceChildren();
-  const notes = [
-    `PD model: ${result.model.name} using ${result.model.feature_count} selected features. ${result.model.metrics.validation_method}; training rows do not include missing outcome labels.`,
-    `Term structure: constant-hazard conversion from the modelled 12-month PD; straight-line principal amortisation is used when no future EAD schedule is supplied.`,
-    `Portfolio basis: ${result.portfolio.ead_basis}; ${result.portfolio.maturity_basis}; ${result.portfolio.discount_basis}.`,
-    `SICR: 30+ DPD, 90+ DPD, mapped restructuring/rating triggers, and the 3.5× lifetime PD ratio when initial lifetime PD is available.`,
-    `Capital: residential mortgage IRB estimate with ρ = ${Number(result.portfolio.capital_correlation).toFixed(2)}, confidence ${fmtPct(result.portfolio.confidence_level)} and capital ratio ${fmtPct(result.portfolio.capital_ratio)}.`,
-    ...(result.warnings || []),
-    result.status,
-  ];
-  [...new Set(notes)].forEach(note => {
-    const item = document.createElement('li'); item.textContent = note; list.append(item);
-  });
-  const m = result.model.metrics;
-  el('modelMetrics').replaceChildren();
-  [['ROC AUC', m.roc_auc == null ? '—' : Number(m.roc_auc).toFixed(3)], ['KS', m.ks == null ? '—' : Number(m.ks).toFixed(3)], ['Brier', Number(m.brier_score).toFixed(4)]].forEach(([label, value]) => {
-    const item = document.createElement('span'); item.textContent = `${label} `;
-    const strong = document.createElement('b'); strong.textContent = value; item.append(strong); el('modelMetrics').append(item);
-  });
+async function loadApiSummary() {
+  if (!API_BASE_URL) return;
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/dashboard/summary`);
+    if (!response.ok) throw new Error(`API returned ${response.status}`);
+    const body = await response.json();
+    const summary = body.summary;
+    render({
+      observations: summary.observations,
+      totalEad: summary.total_ead_units,
+      meanPd: summary.mean_moc_adjusted_pd,
+      expectedLoss: summary.total_expected_loss_units,
+      averageRiskWeight: summary.average_risk_weight,
+      lgd: summary.working_lgd,
+      grades: summary.grades.map(g => ({ grade:g.grade, count:g.observations, pd:g.moc_adjusted_pd, riskWeight:g.risk_weight }))
+    }, 'Live aggregate summary loaded from the backend API. No account-level records are included.');
+    el('calculatorResult').textContent = 'Backend connected. Enter PD, LGD and EAD to calculate the illustrative baseline.';
+  } catch (error) {
+    const status = el('dataStatus');
+    status.textContent = `Backend not reachable (${error.message}); showing the bundled aggregate snapshot.`;
+  }
 }
 
-function csvEscape(value) {
-  const text = String(value ?? '');
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-el('downloadButton').addEventListener('click', () => {
-  if (!lastResults.length) return;
-  const keys = ['Account_ID', 'Risk_Grade', 'Stage', 'PD_12M', 'Lifetime_PD', 'LGD', 'EAD', 'ECL_12M', 'ECL', 'Risk_Weight', 'RWA', 'Capital_Requirement'];
-  const lines = [keys.join(','), ...lastResults.map(row => keys.map(key => csvEscape(row[key])).join(','))];
-  const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a'); link.href = url; link.download = 'ifrs9_portfolio_results.csv'; link.click();
-  URL.revokeObjectURL(url);
+el('csvFile').addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const data = summarize(parseCsv(await file.text()));
+    const eadInfo = !data.hasEad
+      ? 'EAD missing; using 1 model unit per row.'
+      : `Total EAD ${fmtNum(data.totalEad)}.`;
+    const gradeInfo = data.unratedCount
+      ? ` ${fmtInt(data.unratedCount)} row(s) without A–G grade shown as Unrated.`
+      : '';
+    render(
+      data,
+      `${file.name} · ${fmtInt(data.observations)} valid rows · ${eadInfo}${gradeInfo} Parsed locally in this browser.`,
+      true
+    );
+  } catch (error) {
+    const status = el('dataStatus');
+    status.textContent = error.message || 'Could not read CSV file.';
+    status.classList.add('error');
+  } finally {
+    event.target.value = '';
+  }
 });
 
-const navLinks = [...document.querySelectorAll('.nav-link')];
+const uploadLabel = document.querySelector('label[for="csvFile"]');
+if (uploadLabel) {
+  uploadLabel.addEventListener('keydown', event => {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      el('csvFile').click();
+    }
+  });
+}
+
+el('resetSnapshot')?.addEventListener('click', () => {
+  render(initialData, SNAPSHOT_STATUS, false);
+});
+
+el('dismissPrivacy').addEventListener('click', () => {
+  el('privacyBanner').hidden = true;
+});
+
+el('menuButton').addEventListener('click', () => {
+  el('sidebar').classList.toggle('open');
+});
+
+const navLinks = document.querySelectorAll('.nav-link');
 navLinks.forEach(link => link.addEventListener('click', () => {
   navLinks.forEach(item => item.classList.remove('active'));
   link.classList.add('active');
   el('sidebar').classList.remove('open');
 }));
-el('menuButton').addEventListener('click', () => el('sidebar').classList.toggle('open'));
+
+render(initialData, SNAPSHOT_STATUS, false);
+loadApiSummary();
+
+el('baselineForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const result = el('calculatorResult');
+  if (!API_BASE_URL) {
+    result.textContent = 'The backend URL is not configured. Set it in api-config.js after deploying the Render service.';
+    return;
+  }
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  result.textContent = 'Calculating…';
+  try {
+    const response = await fetch(`${API_BASE_URL}/api/v1/ecl/baseline`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pd: Number(el('inputPd').value) / 100,
+        lgd: Number(el('inputLgd').value) / 100,
+        ead: Number(el('inputEad').value),
+        pd_horizon: 'unspecified'
+      })
+    });
+    const body = await response.json();
+    if (!response.ok) throw new Error(body.detail?.[0]?.msg || `API returned ${response.status}`);
+    result.textContent = `Baseline expected loss: ${fmtNum(body.expected_loss)} (same unit as EAD). This is not a full IFRS 9 ECL result.`;
+  } catch (error) {
+    result.textContent = `Calculation failed: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
 
 const profilePopover = el('profilePopover');
 const profileTriggers = [el('sidebarProfileBtn'), el('topProfileBtn')].filter(Boolean);
 let activeProfileTrigger = null;
+
 function closeProfile() {
   profilePopover.hidden = true;
   profileTriggers.forEach(trigger => trigger.setAttribute('aria-expanded', 'false'));
   if (activeProfileTrigger) activeProfileTrigger.focus();
   activeProfileTrigger = null;
 }
+
 profileTriggers.forEach(trigger => trigger.addEventListener('click', () => {
-  if (!profilePopover.hidden && activeProfileTrigger === trigger) { closeProfile(); return; }
+  if (!profilePopover.hidden && activeProfileTrigger === trigger) {
+    closeProfile();
+    return;
+  }
   activeProfileTrigger = trigger;
   const rect = trigger.getBoundingClientRect();
   profilePopover.hidden = false;
@@ -432,6 +365,7 @@ profileTriggers.forEach(trigger => trigger.addEventListener('click', () => {
   profilePopover.style.right = trigger.id === 'topProfileBtn' ? '24px' : 'auto';
   el('closeProfileBtn').focus();
 }));
+
 el('closeProfileBtn').addEventListener('click', closeProfile);
 profilePopover.addEventListener('click', event => event.stopPropagation());
 document.addEventListener('click', event => {
@@ -441,4 +375,6 @@ document.addEventListener('click', event => {
     activeProfileTrigger = null;
   }
 });
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && !profilePopover.hidden) closeProfile(); });
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !profilePopover.hidden) closeProfile();
+});

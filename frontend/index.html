@@ -4,34 +4,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0b1220" />
-    <meta name="description" content="IFRS 9 credit risk modelling workspace by Asmit Singh." />
-    <title>IFRS 9 Credit Risk Studio | Asmit Singh</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <meta name="description" content="Asmit Singh's credit risk portfolio dashboard." />
+    <title>Credit Risk Studio | Asmit Singh</title>
     <link rel="stylesheet" href="styles.css" />
     <link rel="stylesheet" href="api.css" />
   </head>
   <body>
     <div class="app-shell">
       <aside class="sidebar" id="sidebar">
-        <a class="brand" href="#overview" aria-label="Credit Risk Studio overview">
-          <span class="brand-mark">R</span>
-          <span class="brand-copy"><strong>RISKORA</strong><small>IFRS 9 STUDIO</small></span>
+        <a class="brand" href="#overview" aria-label="Credit Risk Studio home">
+          <span class="brand-mark">CR</span>
+          <span class="brand-copy"><strong>Credit Risk</strong><small>STUDIO</small></span>
         </a>
         <div class="nav-label">WORKSPACE</div>
         <nav class="nav-links" aria-label="Main navigation">
           <a class="nav-link active" href="#overview"><span class="nav-icon">◫</span> Overview</a>
-          <a class="nav-link" href="#data-model"><span class="nav-icon">▤</span> Data &amp; model</a>
-          <a class="nav-link" href="#staging"><span class="nav-icon">⌁</span> Staging</a>
-          <a class="nav-link" href="#ecl-results"><span class="nav-icon">◉</span> ECL results</a>
-          <a class="nav-link" href="#capital"><span class="nav-icon">◈</span> Capital</a>
-          <a class="nav-link" href="#validation"><span class="nav-icon">✓</span> Validation</a>
+          <a class="nav-link" href="#ratings"><span class="nav-icon">▥</span> Risk grades</a>
+          <a class="nav-link" href="#model"><span class="nav-icon">⌁</span> Model details</a>
         </nav>
         <div class="sidebar-spacer"></div>
-        <div class="sidebar-note"><span class="live-dot"></span><span>Modelling workflow<br /><b>No persistent file storage</b></span></div>
+        <div class="sidebar-note">
+          <span class="live-dot"></span><span>Behavioral scorecard<br /><b>Portfolio snapshot</b></span>
+        </div>
         <button class="profile profile-trigger" id="sidebarProfileBtn" type="button" aria-label="Open Asmit Singh profile" aria-haspopup="dialog" aria-expanded="false" aria-controls="profilePopover">
-          <span class="avatar">AS</span><span class="profile-copy"><strong>Asmit Singh</strong><small>Credit Risk Analyst</small></span><span class="profile-menu">···</span>
+          <div class="avatar">AS</div>
+          <div class="profile-copy"><strong>Asmit Singh</strong><small>Credit Risk Analyst</small></div>
+          <span class="profile-menu">···</span>
         </button>
         <section class="profile-popover" id="profilePopover" role="dialog" aria-labelledby="profileTitle" hidden>
           <div class="profile-popover-head"><div class="avatar">AS</div><div><strong id="profileTitle">Asmit Singh</strong><small>Credit Risk Analyst</small></div><button class="profile-close" id="closeProfileBtn" type="button" aria-label="Close profile">×</button></div>
@@ -43,113 +41,62 @@
 
       <main class="main-content" id="overview">
         <header class="topbar">
-          <button class="mobile-menu" id="menuButton" type="button" aria-label="Open navigation">☰</button>
-          <div class="breadcrumb">Risk workspace <span>/</span> <b>IFRS 9 ECL</b></div>
-          <div class="topbar-right"><span class="snapshot-pill"><i></i><span id="runState">READY FOR DATA</span></span><button class="top-avatar profile-trigger" id="topProfileBtn" type="button" aria-label="Open Asmit Singh profile" aria-haspopup="dialog" aria-expanded="false" aria-controls="profilePopover">AS</button></div>
+          <button class="mobile-menu" id="menuButton" aria-label="Open navigation">☰</button>
+          <div class="breadcrumb">Workspace <span>/</span> <b>Portfolio overview</b></div>
+          <div class="topbar-right"><span class="snapshot-pill"><i></i> MODEL SNAPSHOT</span><button class="top-avatar profile-trigger" id="topProfileBtn" type="button" aria-label="Open Asmit Singh profile" aria-haspopup="dialog" aria-expanded="false" aria-controls="profilePopover">AS</button></div>
         </header>
 
-        <section class="hero page-heading">
-          <div><div class="eyebrow">EXPECTED CREDIT LOSS · MODEL WORKSPACE</div><h1>IFRS 9, from portfolio data to provision.</h1><p>Train a PD scorecard, assess credit deterioration and calculate scenario-weighted, discounted ECL.</p></div>
-          <a class="hero-link" href="#data-model">Start with your data <span>↓</span></a>
-        </section>
-
-        <section class="kpi-grid" aria-label="Portfolio output summary">
-          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon blue">▤</span><span class="kpi-label">ACCOUNTS ANALYSED</span></div><div class="kpi-value" id="kpiAccounts">—</div><div class="kpi-foot"><span class="neutral-chip" id="kpiDefaultRate">Upload data to begin</span></div></article>
-          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon violet">⌁</span><span class="kpi-label">MEAN 12-MONTH PD</span></div><div class="kpi-value" id="kpiPd">—</div><div class="kpi-foot"><span class="neutral-chip">Trained logistic scorecard</span></div></article>
-          <article class="kpi-card accent-card"><div class="kpi-top"><span class="kpi-icon orange">◉</span><span class="kpi-label">EXPECTED CREDIT LOSS</span></div><div class="kpi-value" id="kpiEcl">—</div><div class="kpi-foot"><span class="neutral-chip" id="kpiEclBasis">Stage-aware and discounted</span></div></article>
-          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon green">◈</span><span class="kpi-label">CAPITAL REQUIREMENT</span></div><div class="kpi-value" id="kpiCapital">—</div><div class="kpi-foot"><span class="neutral-chip">Basel IRB mortgage estimate</span></div></article>
-        </section>
-
-        <section class="panel data-panel" id="data-model">
-          <div class="panel-heading"><div><div class="panel-kicker">01 · PORTFOLIO INPUT</div><h2>Bring the raw loan data</h2><p>Upload account-level CSV. The app detects columns, trains the PD model and calculates the outputs below.</p></div><span class="panel-badge privacy-badge">🔒 No persistent file storage</span></div>
-          <div class="upload-zone" id="dropZone">
-            <div class="upload-icon">↥</div><div class="upload-copy"><strong id="fileName">Drop your CSV here or browse files</strong><span id="fileDetails">No PD output column needed. A historical default outcome is required to train the model.</span></div>
-            <label class="button button-secondary" for="csvFile">Choose CSV</label><input id="csvFile" type="file" accept=".csv,text/csv" hidden />
+        <section class="page-heading">
+          <div><div class="eyebrow">BEHAVIORAL · RESIDENTIAL MORTGAGE</div><h1>Portfolio overview</h1><p>A clear view of portfolio risk, modelled PD and capital indicators.</p></div>
+          <div class="heading-actions">
+            <button class="reset-button" id="resetSnapshot" type="button" hidden>↺ Reset snapshot</button>
+            <label class="upload-button" for="csvFile" tabindex="0" role="button"><span>↥</span> Import model CSV</label>
+            <a class="ecl-workspace-button" href="ifrs9.html"><span>✦</span> Open IFRS 9 ECL workspace</a>
+            <input id="csvFile" type="file" accept=".csv,text/csv" hidden />
           </div>
-          <div class="data-note"><span>ⓘ</span><p>Upload is sent to the modelling API for this analysis. The service does not retain the uploaded file or account-level outputs after responding. Use synthetic or public data for this portfolio demo.</p></div>
-          <div class="action-row"><div class="data-status" id="dataStatus" role="status" aria-live="polite">Waiting for a CSV file.</div><button class="button button-primary" id="previewButton" type="button" disabled>Inspect dataset <span>→</span></button></div>
-
-          <section class="config-panel" id="configPanel" hidden>
-            <div class="config-heading"><div><div class="panel-kicker">02 · CHECK THE MAPPINGS</div><h3>We found these columns</h3><p>Confirm the default outcome and let the model use eligible borrower and loan attributes automatically.</p></div><span class="panel-badge" id="dataShape">—</span></div>
-            <div class="mapping-grid" id="mappingGrid"></div>
-            <details class="advanced-settings">
-              <summary>Calculation assumptions &amp; scenarios</summary>
-              <div class="assumption-grid">
-                <label>Fallback LGD (%)<input id="defaultLgd" type="number" min="0" max="100" step="0.1" value="28" /></label>
-                <label>Fallback EIR (%)<input id="defaultEir" type="number" min="-99" max="200" step="0.1" value="12" /></label>
-                <label>Fallback maturity (months)<input id="defaultMaturity" type="number" min="1" max="600" step="1" value="120" /></label>
-                <label>Default outcome horizon (months)<input id="targetHorizon" type="number" min="1" max="600" step="1" value="12" /></label>
-                <label>Fallback monthly SMM (%)<input id="defaultSmm" type="number" min="0" max="100" step="0.1" value="0" /></label>
-                <label>SICR lifetime PD ratio<input id="sicrThreshold" type="number" min="1" max="100" step="0.1" value="3.5" /></label>
-                <label>Capital ratio (%)<input id="capitalRatio" type="number" min="0.1" max="100" step="0.1" value="11.5" /></label>
-                <label>Mortgage correlation<input id="assetCorrelation" type="number" min="0.001" max="0.999" step="0.01" value="0.15" /></label>
-                <label>Upside weight (%)<input id="weightUpside" type="number" min="0" max="100" step="1" value="20" /></label>
-                <label>Base weight (%)<input id="weightBase" type="number" min="0" max="100" step="1" value="50" /></label>
-                <label>Downside weight (%)<input id="weightDownside" type="number" min="0" max="100" step="1" value="30" /></label>
-              </div>
-              <p class="assumption-hint">PD multipliers: upside 0.8×, base 1.0×, downside 1.3×. LGD multipliers: 0.9×, 1.0× and 1.1×. Weights are normalised to 100%.</p>
-            </details>
-            <div class="action-row config-actions"><div class="data-status" id="configStatus">Model fields are selected automatically. Review the required mappings before running.</div><button class="button button-primary" id="runButton" type="button">Train model &amp; calculate ECL <span>→</span></button></div>
-          </section>
         </section>
 
-        <div class="section-title"><div><div class="panel-kicker">03 · PORTFOLIO RESULTS</div><h2>Risk picture</h2></div><span class="muted-label" id="resultSubtitle">Results appear after analysis</span></div>
-        <section class="content-grid results-grid">
-          <article class="panel chart-panel" id="staging">
-            <div class="panel-heading"><div><div class="panel-kicker">STAGING MIX</div><h2>Accounts by IFRS 9 stage</h2><p>Stage 1: 12-month ECL · Stage 2/3: lifetime ECL</p></div><span class="panel-badge" id="stageCountBadge">Awaiting run</span></div>
-            <div id="stageChart" class="stage-chart empty-chart"><div class="empty-chart-icon">◌</div><span>Run an analysis to see the stage mix.</span></div>
-            <div id="stageLegend" class="stage-legend"></div>
-            <div id="sicrSummary" class="inline-insight">SICR rules will be shown here after the run.</div>
+        <div class="privacy-banner" id="privacyBanner"><span class="privacy-icon">⌑</span><span><b>Your file stays on this device.</b> CSV data is read in this browser and is never uploaded.</span><button id="dismissPrivacy" aria-label="Dismiss privacy message">×</button></div>
+        <div class="data-status" id="dataStatus" role="status">Showing the project’s aggregate model snapshot. No account-level records are included.</div>
+
+        <section class="kpi-grid" aria-label="Portfolio indicators">
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon blue">◉</span><span class="kpi-label">OBSERVATIONS</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="observations">65,968</div><div class="kpi-foot"><span class="neutral-chip">Development sample</span></div></article>
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon violet">⌁</span><span class="kpi-label">MEAN MoC-ADJUSTED PD</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="meanPd">1.49%</div><div class="kpi-foot"><span class="neutral-chip">Across model observations</span></div></article>
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon orange">◈</span><span class="kpi-label">EXPECTED LOSS</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="expectedLoss">276.12</div><div class="kpi-foot"><span class="neutral-chip">Model exposure units</span></div></article>
+          <article class="kpi-card"><div class="kpi-top"><span class="kpi-icon green">▤</span><span class="kpi-label">AVERAGE RISK WEIGHT</span><span class="kpi-menu">···</span></div><div class="kpi-value" id="riskWeight">70.64%</div><div class="kpi-foot"><span class="neutral-chip">Simplified FIRB-style</span></div></article>
+        </section>
+
+        <section class="content-grid">
+          <article class="panel grade-panel" id="ratings">
+            <div class="panel-heading"><div><div class="panel-kicker">PORTFOLIO DISTRIBUTION</div><h2>Risk by rating grade</h2><p>Observation mix and mean MoC-adjusted PD by grade</p></div><span class="panel-badge">A–G scale</span></div>
+            <div class="chart-legend"><span><i class="legend-dot"></i> Observations</span><span><i class="legend-line"></i> Mean PD</span></div>
+            <div class="grade-list" id="gradeList"></div>
+            <div class="chart-foot"><span>Lower risk</span><div class="risk-gradient"></div><span>Higher risk</span></div>
           </article>
-          <article class="panel chart-panel" id="validation">
-            <div class="panel-heading"><div><div class="panel-kicker">PD VALIDATION</div><h2>Predicted vs observed default</h2><p>Validation holdout grouped by predicted risk</p></div><span class="panel-badge" id="aucBadge">AUC —</span></div>
-            <div id="calibrationChart" class="calibration-chart empty-chart"><div class="empty-chart-icon">⌁</div><span>Validation curve appears after training.</span></div>
-            <div class="chart-legend compact-legend"><span><i class="legend-line predicted"></i> Mean predicted PD</span><span><i class="legend-line observed"></i> Observed default rate</span></div>
-            <div class="metric-strip" id="modelMetrics"><span>ROC AUC <b>—</b></span><span>KS <b>—</b></span><span>Brier <b>—</b></span></div>
+
+          <article class="panel model-panel" id="model">
+            <div class="panel-heading"><div><div class="panel-kicker">MODEL SNAPSHOT</div><h2>Method & assumptions</h2><p>Current portfolio-level reference settings</p></div><span class="settings-icon">⚙</span></div>
+            <div class="model-type"><span class="model-symbol">⌂</span><div><strong>Residential mortgage</strong><small>Behavioral scorecard</small></div><span class="status-tag">Prototype</span></div>
+            <div class="assumption-list">
+              <div><span>Working LGD</span><b id="lgd">28.00%</b></div>
+              <div><span>Confidence level</span><b>99.9%</b></div>
+              <div><span>Asset correlation</span><b>15.0%</b></div>
+              <div><span>Capital ratio</span><b>11.5%</b></div>
+              <div><span>EAD basis</span><b>1 unit / observation</b></div>
+            </div>
+            <div class="model-footnote"><span>ⓘ</span><p>Capital figures use the project’s simplified prototype assumptions. EAD is currently set to one unit per observation.</p></div>
           </article>
         </section>
 
-        <section class="content-grid detail-grid" id="ecl-results">
-          <article class="panel">
-            <div class="panel-heading"><div><div class="panel-kicker">EXPECTED CREDIT LOSS</div><h2>ECL by stage</h2><p>Scenario-weighted present value in the same unit as EAD</p></div><span class="panel-badge">EIR discounted</span></div>
-            <div id="eclStageBars" class="horizontal-bars empty-chart"><span>Run an analysis to calculate ECL.</span></div>
-            <div class="formula-note"><b>Method</b><span>Σ (marginal PD × LGD × EAD × scenario weight) ÷ (1 + EIR)<sup>t</sup></span></div>
-          </article>
-          <article class="panel">
-            <div class="panel-heading"><div><div class="panel-kicker">FORWARD-LOOKING VIEW</div><h2>Scenario breakdown</h2><p>Weighted outcomes across the configured macro cases</p></div><span class="panel-badge">Probability weighted</span></div>
-            <div class="table-wrap"><table><thead><tr><th>SCENARIO</th><th>WEIGHT</th><th>PD FACTOR</th><th>LGD FACTOR</th><th>ECL</th></tr></thead><tbody id="scenarioTable"><tr><td colspan="5" class="empty-cell">Scenario results appear after analysis.</td></tr></tbody></table></div>
-            <div class="formula-note"><b>PD term</b><span>Annual PD is converted to a constant-hazard lifetime curve; the assumption is disclosed in the run notes.</span></div>
-          </article>
+        <section class="lower-grid">
+          <article class="panel workflow-panel"><div class="panel-heading"><div><div class="panel-kicker">PROJECT WORKFLOW</div><h2>Risk model components</h2></div></div><div class="workflow-list"><div class="workflow-item"><span class="step-check">✓</span><div><b>Behavioral PD scorecard</b><small>WOE, logistic model and score grades</small></div><span class="workflow-state done">BUILT</span></div><div class="workflow-item"><span class="step-check">✓</span><div><b>PD calibration & MoC</b><small>Grade calibration with Category C adjustment</small></div><span class="workflow-state done">BUILT</span></div><div class="workflow-item"><span class="step-icon">◷</span><div><b>LGD & EAD modelling</b><small>Exposure-level models and validation</small></div><span class="workflow-state pending">IN PROGRESS</span></div><div class="workflow-item"><span class="step-icon">◷</span><div><b>IFRS 9 ECL engine</b><small>Stage, lifetime horizon and discounting</small></div><span class="workflow-state pending">PLANNED</span></div></div></article>
+          <article class="panel grade-table-panel"><div class="panel-heading"><div><div class="panel-kicker">GRADE DETAIL</div><h2>PD overview</h2></div><span class="table-unit">Mean values</span></div><div class="table-wrap"><table><thead><tr><th>GRADE</th><th>ACCOUNTS</th><th>MEAN PD</th><th>RISK WEIGHT</th></tr></thead><tbody id="gradeTable"></tbody></table></div><div class="table-note">Grade-level aggregate metrics from the current model output.</div></article>
         </section>
-
-        <section class="content-grid detail-grid" id="capital">
-          <article class="panel capital-panel">
-            <div class="panel-heading"><div><div class="panel-kicker">BASEL IRB · RESIDENTIAL MORTGAGE</div><h2>Capital and risk-weighted assets</h2><p>Separate from IFRS 9 expected-loss provision</p></div><span class="panel-badge">ρ = 15% default</span></div>
-            <div class="capital-stats"><div><span>Total EAD</span><b id="capitalEad">—</b></div><div><span>Risk-weighted assets</span><b id="capitalRwa">—</b></div><div><span>Capital requirement</span><b id="capitalNeed">—</b></div></div>
-            <div class="formula-note"><b>IRB function</b><span>K = LGD × Φ[(Φ⁻¹(PD) + √ρ Φ⁻¹(99.9%)) / √(1 − ρ)] − PD × LGD; RWA = 12.5 × K × EAD</span></div>
-            <div class="inline-insight">Illustrative Basel IRB estimate. The active regulatory approach, eligibility, local rules, floors and supervisory approval must be confirmed for real capital reporting.</div>
-          </article>
-          <article class="panel grade-panel">
-            <div class="panel-heading"><div><div class="panel-kicker">PORTFOLIO SEGMENTS</div><h2>Risk grade summary</h2><p>Grades are derived from modelled 12-month PD bands</p></div><span class="panel-badge">PD profile</span></div>
-            <div class="table-wrap"><table><thead><tr><th>GRADE</th><th>ACCOUNTS</th><th>MEAN PD</th><th>EAD</th><th>ECL</th></tr></thead><tbody id="gradeTable"><tr><td colspan="5" class="empty-cell">Grade results appear after analysis.</td></tr></tbody></table></div>
-          </article>
-        </section>
-
-        <section class="panel output-panel">
-          <div class="panel-heading"><div><div class="panel-kicker">ACCOUNT-LEVEL OUTPUT</div><h2>Highest ECL accounts</h2><p id="outputCaption">Only calculated output fields are shown. No uploaded source columns are retained.</p></div><button class="button button-secondary button-small" id="downloadButton" type="button" disabled>↓ Download results CSV</button></div>
-          <div class="table-wrap"><table><thead><tr><th>ACCOUNT</th><th>GRADE</th><th>STAGE</th><th>12M PD</th><th>LGD</th><th>EAD</th><th>ECL</th><th>RWA</th></tr></thead><tbody id="accountTable"><tr><td colspan="8" class="empty-cell">Account outputs appear after analysis.</td></tr></tbody></table></div>
-        </section>
-
-        <section class="panel validation-panel" id="validationNotes">
-          <div class="panel-heading"><div><div class="panel-kicker">MODEL REVIEW</div><h2>Run notes and data limitations</h2><p>Assumptions are surfaced so results can be challenged, not hidden.</p></div><span class="panel-badge" id="modelStateBadge">No model run</span></div>
-          <ul class="warning-list" id="warningList"><li>Upload a CSV with historical default and non-default outcomes to train a supervised PD scorecard.</li></ul>
-          <div class="workflow-strip"><span><i>1</i> Map outcomes</span><span><i>2</i> Train and holdout validate</span><span><i>3</i> Stage and calculate</span><span><i>4</i> Review assumptions</span></div>
-        </section>
-
-        <footer class="footer"><span>© 2026 Asmit Singh · IFRS 9 Credit Risk Studio</span><span>Educational prototype · Dataset-specific outputs only</span></footer>
+        <section class="panel calculator-panel" id="calculator"><div class="panel-heading"><div><div class="panel-kicker">API CALCULATOR</div><h2>Baseline expected loss</h2><p>Simple PD × LGD × EAD calculation through the backend API</p></div><span class="panel-badge">Illustrative only</span></div><form id="baselineForm" class="calculator-form"><label>PD (%)<input id="inputPd" type="number" min="0" max="100" step="0.01" value="1.5" required /></label><label>LGD (%)<input id="inputLgd" type="number" min="0" max="100" step="0.01" value="28" required /></label><label>EAD<input id="inputEad" type="number" min="0" step="0.01" value="100000" required /></label><button class="calculate-button" type="submit">Calculate</button></form><div class="calculator-result" id="calculatorResult" role="status">Backend URL is not connected yet.</div><div class="table-note">No scenario weighting, discounting, staging or lifetime PD term structures are applied.</div></section>
+        <footer class="footer"><span>© 2026 Asmit Singh · Credit Risk Studio</span><span>Portfolio analytics <i>•</i> Model development view</span></footer>
       </main>
     </div>
     <script src="api-config.js"></script>
-    <script src="app.js" defer></script>
+    <script src="app.js"></script>
   </body>
 </html>
