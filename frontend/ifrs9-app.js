@@ -426,6 +426,7 @@ function renderStageChart(stages) {
   const total = Math.max(1, stages.reduce((sum, item) => sum + item.accounts, 0));
   let offset = 0;
   const circles = stages.map((stage, index) => {
+    if (!stage.accounts) return '';
     const length = circumference * stage.accounts / total;
     const circle = `<circle class="stage${index + 1}-arc" cx="50" cy="50" r="43" stroke="${colors[index]}" stroke-dasharray="${length} ${circumference - length}" stroke-dashoffset="${-offset}" />`;
     offset += length;
