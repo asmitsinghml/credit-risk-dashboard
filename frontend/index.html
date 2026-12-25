@@ -26,18 +26,24 @@
         <div class="sidebar-note">
           <span class="live-dot"></span><span>Behavioral scorecard<br /><b>Portfolio snapshot</b></span>
         </div>
-        <div class="profile">
+        <button class="profile profile-trigger" id="sidebarProfileBtn" type="button" aria-label="Open Asmit Singh profile" aria-haspopup="dialog" aria-expanded="false" aria-controls="profilePopover">
           <div class="avatar">AS</div>
           <div class="profile-copy"><strong>Asmit Singh</strong><small>Credit Risk Analyst</small></div>
           <span class="profile-menu">···</span>
-        </div>
+        </button>
+        <section class="profile-popover" id="profilePopover" role="dialog" aria-labelledby="profileTitle" hidden>
+          <div class="profile-popover-head"><div class="avatar">AS</div><div><strong id="profileTitle">Asmit Singh</strong><small>Credit Risk Analyst</small></div><button class="profile-close" id="closeProfileBtn" type="button" aria-label="Close profile">×</button></div>
+          <p>Credit Risk Studio ka creator. Behavioral PD scorecard aur mortgage portfolio risk analytics par kaam.</p>
+          <a href="https://github.com/asmitsinghml/credit-risk-dashboard" target="_blank" rel="noopener noreferrer">Project repository <span>↗</span></a>
+          <a href="https://asmit-credit-risk-api-zrqn.onrender.com/docs" target="_blank" rel="noopener noreferrer">Backend API docs <span>↗</span></a>
+        </section>
       </aside>
 
       <main class="main-content" id="overview">
         <header class="topbar">
           <button class="mobile-menu" id="menuButton" aria-label="Open navigation">☰</button>
           <div class="breadcrumb">Workspace <span>/</span> <b>Portfolio overview</b></div>
-          <div class="topbar-right"><span class="snapshot-pill"><i></i> MODEL SNAPSHOT</span><div class="top-avatar">AS</div></div>
+          <div class="topbar-right"><span class="snapshot-pill"><i></i> MODEL SNAPSHOT</span><button class="top-avatar profile-trigger" id="topProfileBtn" type="button" aria-label="Open Asmit Singh profile" aria-haspopup="dialog" aria-expanded="false" aria-controls="profilePopover">AS</button></div>
         </header>
 
         <section class="page-heading">

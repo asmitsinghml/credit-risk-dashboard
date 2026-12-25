@@ -338,3 +338,43 @@ el('baselineForm').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+const profilePopover = el('profilePopover');
+const profileTriggers = [el('sidebarProfileBtn'), el('topProfileBtn')].filter(Boolean);
+let activeProfileTrigger = null;
+
+function closeProfile() {
+  profilePopover.hidden = true;
+  profileTriggers.forEach(trigger => trigger.setAttribute('aria-expanded', 'false'));
+  if (activeProfileTrigger) activeProfileTrigger.focus();
+  activeProfileTrigger = null;
+}
+
+profileTriggers.forEach(trigger => trigger.addEventListener('click', () => {
+  if (!profilePopover.hidden && activeProfileTrigger === trigger) {
+    closeProfile();
+    return;
+  }
+  activeProfileTrigger = trigger;
+  const rect = trigger.getBoundingClientRect();
+  profilePopover.hidden = false;
+  profileTriggers.forEach(item => item.setAttribute('aria-expanded', String(item === trigger)));
+  profilePopover.style.top = trigger.id === 'topProfileBtn' ? `${rect.bottom + 9}px` : 'auto';
+  profilePopover.style.bottom = trigger.id === 'sidebarProfileBtn' ? `${window.innerHeight - rect.top + 9}px` : 'auto';
+  profilePopover.style.left = trigger.id === 'sidebarProfileBtn' ? `${rect.left}px` : 'auto';
+  profilePopover.style.right = trigger.id === 'topProfileBtn' ? '24px' : 'auto';
+  el('closeProfileBtn').focus();
+}));
+
+el('closeProfileBtn').addEventListener('click', closeProfile);
+profilePopover.addEventListener('click', event => event.stopPropagation());
+document.addEventListener('click', event => {
+  if (!profilePopover.hidden && !profilePopover.contains(event.target) && !profileTriggers.some(trigger => trigger.contains(event.target))) {
+    profilePopover.hidden = true;
+    profileTriggers.forEach(trigger => trigger.setAttribute('aria-expanded', 'false'));
+    activeProfileTrigger = null;
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !profilePopover.hidden) closeProfile();
+});
