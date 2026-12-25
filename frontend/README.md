@@ -17,7 +17,7 @@ The IFRS 9 workspace includes the project's 65,968-row behavioral mortgage devel
 
 ## Supported fields
 
-Column names are detected from common aliases and can be changed in the mapping panel. The model requires a binary historical default outcome and at least one eligible borrower/loan feature. Optional mappings include account ID, date, DPD, current-default flag, EAD/balance, credit limit and CCF, LGD, present-value recoveries and EAD at default, initial lifetime PD, EIR, remaining maturity, SMM, low-credit-risk flag, restructuring flag, initial/current ratings, and LTV.
+Column names are detected from common aliases and can be changed in the mapping panel. Raw DCR monthly mortgage files with `id`, `time`, `default_time`, and `status_time` get an automatically derived 12-month default outcome and are filtered to active snapshots with a full follow-up window. Other files need a binary historical default outcome and at least one eligible borrower/loan feature. Optional mappings include account ID, date, DPD, current-default flag, EAD/balance, credit limit and CCF, LGD, present-value recoveries and EAD at default, initial lifetime PD, EIR, remaining maturity, SMM, low-credit-risk flag, restructuring flag, initial/current ratings, and LTV.
 
 If a component is missing, the dashboard shows the fallback it used. Defaults include 28% LGD, 12% EIR, 120 months of maturity, no monthly prepayment, scenario weights of 20/50/30%, and 11.5% capital ratio. These are editable demonstration assumptions, not bank policy.
 

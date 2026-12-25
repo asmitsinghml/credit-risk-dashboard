@@ -18,6 +18,8 @@ The source project training portfolio is bundled at `api/data/behavioral_model_d
 
 For one account, the app appends the account with an empty outcome to the project's historical training dataset and fits a logistic PD scorecard on the labeled rows using the project's 11 behavioral features. The new account outcome is never used for fitting. Stage 3 applies for current default or 90+ DPD; Stage 2 applies for 30+ DPD, mapped restructuring/forbearance, two-notch downgrade, or a 3.5x current-to-origination lifetime PD ratio when initial PD is supplied. Stage 1 uses 12-month ECL, Stage 2 uses remaining maturity and Stage 3 uses an immediate EAD × LGD shortfall proxy.
 
+Raw DCR monthly mortgage files with `id`, `time`, `default_time` and `status_time` are supported. The API derives a next-12-month default outcome, keeps active snapshots with a complete 12-month follow-up window, and then previews/models those eligible rows. The upload limit is 100 MB and 700,000 raw rows.
+
 The account-level ECL is scenario-weighted and discounted using EIR. When a contractual EAD schedule is not supplied, the engine uses straight-line principal amortisation and optional SMM. The PD term structure uses a constant-hazard conversion from the modelled target horizon. PD/LGD scenario multipliers are editable illustrative overlays; no macro ODR regression or macro forecast paths are fitted by those factors.
 
 Basel IRB residential mortgage capital is estimated separately from IFRS 9 loss allowance. Outputs are educational estimates and require independent model validation and jurisdiction-specific review before accounting or regulatory use.

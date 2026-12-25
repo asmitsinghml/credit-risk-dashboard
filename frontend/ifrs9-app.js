@@ -292,7 +292,8 @@ el('previewButton').addEventListener('click', async () => {
   try {
     const preview = await postFile('/api/v1/ifrs9/preview', selectedFile);
     showMapping(preview);
-    setStatus(`${fmtInt(preview.rows)} rows inspected. Confirm the outcome mapping and run the model.`, 'success');
+    const prepNote = preview.preparation_notes?.length ? ` ${preview.preparation_notes.join(' ')}` : '';
+    setStatus(`${fmtInt(preview.rows)} eligible rows inspected. Confirm the outcome mapping and run the model.${prepNote}`, 'success');
     el('configPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (error) {
     setStatus(error.message, 'error');
@@ -498,6 +499,7 @@ function renderWarnings(result) {
     `Portfolio basis: ${result.portfolio.ead_basis}; ${result.portfolio.maturity_basis}; ${result.portfolio.discount_basis}.`,
     `SICR: 30+ DPD, 90+ DPD, mapped restructuring/rating triggers, and the 3.5× lifetime PD ratio when initial lifetime PD is available.`,
     `Capital: residential mortgage IRB estimate with ρ = ${Number(result.portfolio.capital_correlation).toFixed(2)}, confidence ${fmtPct(result.portfolio.confidence_level)} and capital ratio ${fmtPct(result.portfolio.capital_ratio)}.`,
+    ...(result.data_preparation || []),
     ...(result.warnings || []),
     result.status,
   ];

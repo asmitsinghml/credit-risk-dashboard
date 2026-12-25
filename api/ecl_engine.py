@@ -21,7 +21,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 
-MAX_ROWS = 200_000
+MAX_ROWS = 700_000
 MAX_FEATURES = 80
 
 COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
@@ -50,7 +50,8 @@ COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
 LEAKAGE_TOKENS = (
     "default", "target", "performance", "stage", "loss", "outcome", "recovery",
     "dpd", "delinq", "arrears", "score", "pd", "ead", "lgd", "balance",
-    "exposure", "writeoff", "write_off", "chargeoff", "charge_off",
+    "exposure", "writeoff", "write_off", "chargeoff", "charge_off", "restime",
+    "payofftime", "statustime",
 )
 
 

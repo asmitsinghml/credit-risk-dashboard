@@ -173,7 +173,44 @@ async def _read_upload(file: UploadFile) -> pd.DataFrame:
     frame.columns = [str(column).strip() for column in frame.columns]
     if any(not name for name in frame.columns):
         raise HTTPException(status_code=400, detail="Every CSV column needs a non-empty header name.")
+    frame = _prepare_dcr_full(frame)
     return frame
+
+
+def _prepare_dcr_full(frame: pd.DataFrame) -> pd.DataFrame:
+    """Derive a supervised 12-month outcome from the raw DCR monthly mortgage file."""
+    required = {"id", "time", "default_time", "status_time"}
+    if "Performance_Default" in frame.columns or not required.issubset(frame.columns):
+        return frame
+
+    time = pd.to_numeric(frame["time"], errors="coerce")
+    default_event = pd.to_numeric(frame["default_time"], errors="coerce").fillna(0) > 0
+    status = pd.to_numeric(frame["status_time"], errors="coerce").fillna(0)
+    event_time_by_id = time.loc[default_event].groupby(frame.loc[default_event, "id"]).min()
+    last_time_by_id = time.groupby(frame["id"]).max()
+    event_time = frame["id"].map(event_time_by_id)
+    last_time = frame["id"].map(last_time_by_id)
+
+    available = last_time >= time + 12
+    active = status == 0
+    keep = available & active & time.notna()
+    if not bool(keep.any()):
+        raise HTTPException(status_code=400, detail="No active DCR snapshots have 12 months of follow-up for deriving the default outcome.")
+
+    prepared = frame.loc[keep].copy()
+    snapshot_time = time.loc[keep]
+    future_default_time = event_time.loc[keep]
+    prepared["Performance_Default"] = (
+        future_default_time.gt(snapshot_time)
+        & future_default_time.le(snapshot_time + 12)
+    ).astype("int8").to_numpy()
+    prepared["Performance_Available"] = 1
+    prepared["Default_Event_Time"] = future_default_time.to_numpy()
+    prepared.attrs["preparation_notes"] = [
+        "Derived Performance_Default from default_time events over the next 12 monthly observations.",
+        "Kept active snapshots with at least 12 months of observed follow-up; removed already-defaulted and incomplete-horizon rows.",
+    ]
+    return prepared
 
 
 @app.get("/", tags=["service"])
@@ -207,7 +244,11 @@ async def preview_csv(file: UploadFile = File(...)) -> dict[str, Any]:
         preview = preview_frame(frame)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"file_name": file.filename or "portfolio.csv", **preview}
+    return {
+        "file_name": file.filename or "portfolio.csv",
+        "preparation_notes": frame.attrs.get("preparation_notes", []),
+        **preview,
+    }
 
 
 MODEL_DATA_PATH = Path(__file__).resolve().parent / "data" / "behavioral_model_development_dataset.csv"
@@ -336,6 +377,7 @@ async def analyse_csv(file: UploadFile = File(...), config: str = Form(...)) -> 
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     result["file_name"] = file.filename or "portfolio.csv"
+    result["data_preparation"] = frame.attrs.get("preparation_notes", [])
     return result
 
 
