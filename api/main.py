@@ -179,6 +179,18 @@ async def _read_upload(file: UploadFile) -> pd.DataFrame:
 
 def _prepare_dcr_full(frame: pd.DataFrame) -> pd.DataFrame:
     """Derive a supervised 12-month outcome from the raw DCR monthly mortgage file."""
+    normalized_headers = {"".join(ch.lower() for ch in str(column) if ch.isalnum()): str(column) for column in frame.columns}
+    canonical_dcr = {"id": "id", "time": "time", "defaulttime": "default_time", "statustime": "status_time", "mattime": "mat_time"}
+    renames = {
+        normalized_headers[key]: canonical
+        for key, canonical in canonical_dcr.items()
+        if key in normalized_headers and normalized_headers[key] != canonical
+    }
+    if renames:
+        frame = frame.rename(columns=renames)
+    existing_target = normalized_headers.get("performancedefault")
+    if existing_target and existing_target != "Performance_Default":
+        frame = frame.rename(columns={existing_target: "Performance_Default"})
     required = {"id", "time", "default_time", "status_time"}
     if "Performance_Default" in frame.columns or not required.issubset(frame.columns):
         return frame

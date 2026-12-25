@@ -46,6 +46,13 @@ function safeMessage(body, fallback) {
   return fallback;
 }
 
+function readableRequestError(error) {
+  if (error instanceof TypeError && /fetch|network/i.test(error.message)) {
+    return 'Could not reach the modelling API, so this file was not inspected. Refresh the page and retry. If it continues, the API connection is unavailable; this is not a column-mapping result.';
+  }
+  return error?.message || 'The request could not be completed. Retry or check the CSV format.';
+}
+
 async function postFile(path, file, config = null) {
   if (!API_BASE_URL) throw new Error('The modelling API address is not configured.');
   const form = new FormData();
@@ -274,9 +281,14 @@ function showMapping(preview) {
   el('configPanel').hidden = false;
   const target = el('map-target_column');
   if (target.value) {
-    el('configStatus').textContent = `Outcome detected: ${target.value}. Review any mapped balance, DPD, initial PD, EIR and maturity fields.`;
+    const notes = (preview.mapping_suggestions || []).map(item => item.message);
+    const requiredFeatureNote = preview.suggested_features?.length
+      ? `${fmtInt(preview.suggested_features.length)} eligible model feature(s) selected automatically.`
+      : 'No eligible model feature was detected; choose a borrower or loan input below.';
+    el('configStatus').textContent = [`Outcome detected: ${target.value}.`, requiredFeatureNote, ...notes].join(' ');
   } else {
-    el('configStatus').textContent = 'No default outcome was recognised automatically. Select the historical default/non-default label to train the PD scorecard.';
+    const targetHint = (preview.mapping_suggestions || []).find(item => item.field === 'Historical default outcome')?.message;
+    el('configStatus').textContent = targetHint || 'No default outcome was recognised. Map a binary historical default/non-default label to train the PD scorecard.';
   }
   document.querySelectorAll('.mapping-field select').forEach(select => select.addEventListener('change', () => {
     el('configStatus').textContent = 'Mappings updated. Selected feature fields and assumptions will be used for this run.';
@@ -296,7 +308,7 @@ el('previewButton').addEventListener('click', async () => {
     setStatus(`${fmtInt(preview.rows)} eligible rows inspected. Confirm the outcome mapping and run the model.${prepNote}`, 'success');
     el('configPanel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   } catch (error) {
-    setStatus(error.message, 'error');
+    setStatus(readableRequestError(error), 'error');
   } finally {
     button.disabled = !selectedFile;
     button.innerHTML = 'Inspect dataset <span>→</span>';
@@ -360,7 +372,7 @@ el('runButton').addEventListener('click', async () => {
     el('resultSubtitle').textContent = `${result.file_name || 'Portfolio'} · ${fmtInt(result.portfolio.accounts)} accounts`;
     document.querySelector('.section-title').scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (error) {
-    setStatus(error.message, 'error');
+    setStatus(readableRequestError(error), 'error');
     el('runState').textContent = 'RUN NEEDS REVIEW';
   } finally {
     button.disabled = false;

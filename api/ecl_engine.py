@@ -7,6 +7,7 @@ term structure, and returns account-level outputs for the browser to download.
 
 from __future__ import annotations
 
+from difflib import SequenceMatcher
 from typing import Any
 
 import numpy as np
@@ -25,7 +26,7 @@ MAX_ROWS = 700_000
 MAX_FEATURES = 80
 
 COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
-    "target": ("default", "default_flag", "performance_default", "default_12m", "bad_flag", "target", "event"),
+    "target": ("default", "default_flag", "performance_default", "default_12m", "bad_flag", "target", "event", "default_outcome", "defaulted"),
     "id": ("loan_id", "account_id", "facility_id", "customer_id", "id"),
     "date": ("observation_date", "reporting_date", "snapshot_date", "as_of_date", "date"),
     "dpd": ("dpd", "days_past_due", "days_overdue", "arrears_days", "delinquency_days"),
@@ -60,7 +61,9 @@ def _norm_name(value: Any) -> str:
 
 
 def detect_columns(frame: pd.DataFrame) -> dict[str, str | None]:
-    normalized = {_norm_name(column): str(column) for column in frame.columns}
+    normalized: dict[str, str] = {}
+    for column in frame.columns:
+        normalized.setdefault(_norm_name(column), str(column))
     result: dict[str, str | None] = {}
     for key, aliases in COLUMN_ALIASES.items():
         found = None
@@ -71,6 +74,21 @@ def detect_columns(frame: pd.DataFrame) -> dict[str, str | None]:
                 break
         result[key] = found
     return result
+
+
+def closest_columns(frame: pd.DataFrame, aliases: tuple[str, ...], limit: int = 3) -> list[str]:
+    """Return likely header matches for a user-facing mapping hint; never auto-map these."""
+    ranked: list[tuple[float, str]] = []
+    alias_names = [_norm_name(alias) for alias in aliases]
+    for column in frame.columns:
+        name = _norm_name(column)
+        score = max((SequenceMatcher(None, name, alias).ratio() for alias in alias_names), default=0.0)
+        if any(alias and (alias in name or name in alias) for alias in alias_names):
+            score = max(score, 0.82)
+        if score >= 0.52:
+            ranked.append((score, str(column)))
+    ranked.sort(key=lambda item: (-item[0], item[1].lower()))
+    return [name for _, name in ranked[:limit]]
 
 
 def preview_frame(frame: pd.DataFrame) -> dict[str, Any]:
@@ -102,12 +120,55 @@ def preview_frame(frame: pd.DataFrame) -> dict[str, Any]:
         if frame[name].nunique(dropna=True) < 2:
             continue
         features.append(name)
+    suggestions = []
+    if not guessed.get("target"):
+        normalized_headers = {_norm_name(column) for column in frame.columns}
+        dcr_required = {"id", "time", "defaulttime", "statustime"}
+        dcr_missing = sorted(dcr_required - normalized_headers)
+        dcr_seen = bool(dcr_required & normalized_headers)
+        nearby = closest_columns(frame, COLUMN_ALIASES["target"])
+        suffix = f" Closest headers: {', '.join(nearby)}." if nearby else ""
+        message = "No default outcome column was matched. Map a binary 0/1 or clear default/non-default column, or add that label." + suffix
+        if dcr_seen and dcr_missing:
+            message = (
+                "This looks like a raw monthly mortgage file, but its 12-month default outcome could not be derived. "
+                f"Missing required DCR headers: {', '.join(dcr_missing)}. Expected id, time, default_time and status_time."
+            )
+        suggestions.append({
+            "field": "Historical default outcome",
+            "required": True,
+            "matched_column": None,
+            "closest_columns": nearby,
+            "message": message,
+        })
+    if not features:
+        nearby = closest_columns(frame, ("fico", "credit_score", "ltv", "balance", "income", "loan_amount", "interest_rate"))
+        suffix = f" Closest headers: {', '.join(nearby)}." if nearby else ""
+        suggestions.append({
+            "field": "Borrower or loan model feature",
+            "required": True,
+            "matched_column": None,
+            "closest_columns": nearby,
+            "message": "No eligible borrower/loan feature was found. Choose at least one useful input column." + suffix,
+        })
+    for key, label in (("ead", "EAD/balance"), ("lgd", "LGD"), ("eir", "EIR"), ("maturity", "remaining maturity")):
+        if not guessed.get(key):
+            nearby = closest_columns(frame, COLUMN_ALIASES[key])
+            suffix = f" Possible match: {', '.join(nearby)}." if nearby else ""
+            suggestions.append({
+                "field": label,
+                "required": False,
+                "matched_column": None,
+                "closest_columns": nearby,
+                "message": f"No {label} column matched; the configured fallback will be used.{suffix}",
+            })
     return {
         "rows": int(len(frame)),
         "columns": columns,
         "detected": guessed,
         "suggested_features": features[:MAX_FEATURES],
         "feature_limit": MAX_FEATURES,
+        "mapping_suggestions": suggestions,
     }
 
 
