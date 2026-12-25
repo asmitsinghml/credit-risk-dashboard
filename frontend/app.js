@@ -312,7 +312,7 @@ el('baselineForm').addEventListener('submit', async event => {
   event.preventDefault();
   const result = el('calculatorResult');
   if (!API_BASE_URL) {
-    result.textContent = 'Backend URL abhi configured nahi hai. Render deploy ke baad api-config.js update karenge.';
+    result.textContent = 'The backend URL is not configured. Set it in api-config.js after deploying the Render service.';
     return;
   }
   const button = event.currentTarget.querySelector('button[type="submit"]');
